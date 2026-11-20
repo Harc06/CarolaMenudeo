@@ -22,3 +22,43 @@ export async function subirFotosMenudeo(params: {
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data?.error || 'No se pudieron guardar las fotos.');
 }
+
+export type FotoMenudeo = { id: number; url: string };
+
+async function postFotos(fd: FormData): Promise<Record<string, unknown>> {
+  const res = await fetch('/api/menudeo/fotos', { method: 'POST', body: fd });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error((data as { error?: string })?.error || 'No se pudo completar la operación con las fotos.');
+  return data as Record<string, unknown>;
+}
+
+/** Fotos actuales de todos los colores de un modelo, keyed por nombre de color. */
+export async function listarFotosMenudeo(token: string, modelo: string): Promise<Record<string, FotoMenudeo[]>> {
+  const fd = new FormData();
+  fd.append('action', 'list');
+  fd.append('token', token);
+  fd.append('modelo', modelo);
+  const data = await postFotos(fd);
+  return (data.fotos as Record<string, FotoMenudeo[]>) || {};
+}
+
+export async function eliminarFotoMenudeo(params: { token: string; modelo: string; color: string; imagenId: number }): Promise<void> {
+  const fd = new FormData();
+  fd.append('action', 'delete');
+  fd.append('token', params.token);
+  fd.append('modelo', params.modelo);
+  fd.append('color', params.color);
+  fd.append('imagen_id', String(params.imagenId));
+  await postFotos(fd);
+}
+
+export async function reemplazarFotoMenudeo(params: { token: string; modelo: string; color: string; imagenId: number; file: File }): Promise<void> {
+  const fd = new FormData();
+  fd.append('action', 'replace');
+  fd.append('token', params.token);
+  fd.append('modelo', params.modelo);
+  fd.append('color', params.color);
+  fd.append('imagen_id', String(params.imagenId));
+  fd.append('fotos', params.file);
+  await postFotos(fd);
+}

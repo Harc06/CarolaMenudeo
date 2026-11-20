@@ -598,3 +598,13 @@ body,.app-shell,.app-body{min-width:0;max-width:100%}
 .photo-button input{display:none}
 .photo-button-small{min-height:36px;padding:8px 14px;margin-top:12px;font-size:13px}
 .photo-count{font-size:13px;color:var(--muted)}
+
+/* Miniaturas de fotos por color en la hoja del modelo */
+.foto-strip{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px}
+.foto-thumb{margin:0;width:104px}
+.foto-thumb img{display:block;width:104px;height:104px;object-fit:cover;border-radius:16px;border:1px solid var(--line);background:var(--canvas)}
+.foto-thumb-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.foto-thumb-btn{display:inline-flex;align-items:center;justify-content:center;min-height:30px;padding:4px 10px;border:0;border-radius:999px;background:var(--chip);color:var(--ink);font-size:12px;font-weight:700;cursor:pointer}
+.foto-thumb-btn input{display:none}
+.foto-thumb-btn.danger{background:var(--danger-soft);color:var(--danger)}
+.foto-thumb-btn.is-disabled{opacity:.5;pointer-events:none}
