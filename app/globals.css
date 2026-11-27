@@ -608,3 +608,86 @@ body,.app-shell,.app-body{min-width:0;max-width:100%}
 .foto-thumb-btn input{display:none}
 .foto-thumb-btn.danger{background:var(--danger-soft);color:var(--danger)}
 .foto-thumb-btn.is-disabled{opacity:.5;pointer-events:none}
+
+/* Acción destructiva en tarjetas de compras/gastos */
+.purchase-buttons button.danger{background:var(--danger-soft);color:var(--danger)}
+.purchase-buttons button.danger:hover{background:#efd3cc}
+
+/* =========================================================
+   Mejoras de noviembre: resumen, por surtir, filtros, miniaturas, modo oscuro
+   ========================================================= */
+/* Chip "vs ayer" en rojo cuando las ventas bajan */
+.today-compare span.is-down{color:var(--danger);background:var(--danger-soft)}
+
+/* Resumen por periodo y Por surtir */
+.period-card,.restock-card{margin:0 0 18px;padding:20px 22px;background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow)}
+.period-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px}
+.period-head h2{margin:0;font-size:18px;font-weight:800}
+.segmented{display:inline-flex;padding:3px;border-radius:999px;background:var(--chip)}
+.segmented button{min-height:34px;padding:6px 14px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-size:13px;font-weight:700}
+.segmented button.active{background:var(--dark);color:var(--surface)}
+.period-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.period-grid>div{display:grid;gap:4px;min-width:0;padding:12px 14px;border-radius:16px;background:var(--canvas)}
+.period-grid span{font-size:12px;font-weight:700;color:var(--muted)}
+.period-grid strong{font-size:clamp(15px,3.6vw,20px);font-weight:900;overflow-wrap:anywhere}
+.pos{color:var(--green)}.neg{color:var(--danger)}
+.restock-card>p{margin:-8px 0 12px;font-size:13px;color:var(--muted)}
+.restock-count{min-width:28px;padding:3px 10px;border-radius:999px;background:var(--danger-soft);color:var(--danger);font-size:13px;font-weight:800;text-align:center}
+.restock-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}
+.restock-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.restock-list li:last-child{border-bottom:0}
+.restock-list strong{flex-shrink:0;font-size:13px;color:var(--muted)}
+.restock-list strong.neg{color:var(--danger)}
+.restock-more{margin:8px 0 0;font-size:12px;color:var(--muted)}
+.text-link{margin-top:10px;padding:8px 0;border:0;background:transparent;color:var(--accent-ink);font-weight:800}
+
+/* Cuentas en Inicio más discreta */
+.insights{padding:18px 20px}
+.insights h2{font-size:16px}
+.insights>p{margin:0 0 12px;font-size:12px}
+.insight-grid>div{min-height:0;gap:6px;padding:12px 14px;border-radius:14px}
+.insight-grid strong{font-size:16px}
+.insights>button{margin-top:12px;font-size:13px;padding:8px 16px}
+
+/* Filtros de ventas y de movimientos */
+.list-filters{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:8px;margin:0 0 8px}
+.list-filters input,.list-filters select{width:100%;min-width:0;min-height:46px;padding:10px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:15px;outline:none}
+.list-filters input:focus,.list-filters select:focus{border-color:var(--accent);box-shadow:0 0 0 4px rgba(194,98,58,.14)}
+.list-summary{margin:0 4px 4px;font-size:13px;color:var(--muted)}
+.chip-filters{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;padding:2px 0 12px}
+.chip-filters::-webkit-scrollbar{display:none}
+.chip-filters button{flex:0 0 auto;min-height:36px;padding:6px 14px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:700}
+.chip-filters button.active{background:var(--dark);border-color:var(--dark);color:var(--surface)}
+@media(max-width:600px){.list-filters{grid-template-columns:1fr 1fr}.list-filters input{grid-column:1 / -1}.period-grid{gap:6px}.period-grid>div{padding:10px}}
+
+/* Miniaturas en la lista del inventario */
+.catalog-model-trigger{justify-content:flex-start;gap:14px}
+.catalog-model-trigger>span:not(.catalog-thumb):not(.catalog-chevron){display:grid;gap:4px;min-width:0;flex:1}
+.catalog-chevron{margin-left:auto}
+.catalog-thumb{flex:0 0 64px;width:64px;height:64px;border-radius:14px;object-fit:cover;background:var(--canvas);border:1px solid var(--line)}
+.catalog-thumb-empty{display:grid;place-items:center;font-size:12px;font-weight:800;color:var(--muted);overflow:hidden}
+
+/* Botón de tema */
+.theme-toggle{width:40px;height:40px;display:grid;place-items:center;padding:0;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font-size:17px;line-height:1}
+.theme-toggle:hover{background:var(--chip)}
+
+/* Modo oscuro: mismos componentes, tokens invertidos */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --canvas:#161311;--surface:#201c19;--chip:#2c2622;--line:#3a332d;
+  --ink:#f2ebe2;--dark:#f2ebe2;--dark-hover:#ffffff;--muted:#a99e92;
+  --accent:#e08a63;--accent-ink:#f2b291;--accent-soft:#3b2a21;
+  --green:#7fca9b;--danger:#ef8d82;--danger-soft:#3c2421;
+  --shadow:0 8px 30px rgba(0,0,0,.35);--shadow-lg:0 18px 50px rgba(0,0,0,.55);--overlay:rgba(0,0,0,.6);
+}
+:root[data-theme="dark"] .app-header{background:rgba(22,19,17,.94)}
+:root[data-theme="dark"] .account-transfer-button:hover,:root[data-theme="dark"] .purchase-buttons button:hover,:root[data-theme="dark"] .debt-action:hover{background:#4a3428}
+:root[data-theme="dark"] .purchase-buttons button.danger:hover{background:#4a2a26}
+:root[data-theme="dark"] .bottom-nav{background:var(--surface)}
+@media(max-width:600px){
+  .catalog-model{position:relative}
+  .catalog-model-trigger{flex-direction:column;align-items:stretch;gap:10px;padding:12px}
+  .catalog-thumb{flex:none;width:100%;height:auto;aspect-ratio:1/1}
+  .catalog-chevron{position:absolute;right:12px;bottom:12px;margin:0}
+  .catalog-model-trigger strong{font-size:17px}
+}

@@ -62,3 +62,12 @@ export async function reemplazarFotoMenudeo(params: { token: string; modelo: str
   fd.append('fotos', params.file);
   await postFotos(fd);
 }
+
+/** Primera foto de cada modelo (clave: nombre del modelo en minúsculas). */
+export async function listarMiniaturasMenudeo(token: string): Promise<Record<string, string>> {
+  const fd = new FormData();
+  fd.append('action', 'thumbs');
+  fd.append('token', token);
+  const data = await postFotos(fd);
+  return (data.thumbs as Record<string, string>) || {};
+}

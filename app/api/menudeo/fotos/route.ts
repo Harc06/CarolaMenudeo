@@ -78,9 +78,9 @@ export async function POST(req: Request) {
     const files = form.getAll('fotos').filter((f): f is File => f instanceof File && f.size > 0);
 
     if (!token) return fail('Inicia sesión para continuar.', 401);
-    if (!modelo) return fail('Falta el modelo.', 400);
-    if (!['upload', 'list', 'delete', 'replace'].includes(action)) return fail('Acción no válida.', 400);
-    if (action !== 'list' && !color) return fail('Falta el color.', 400);
+    if (!modelo && action !== 'thumbs') return fail('Falta el modelo.', 400);
+    if (!['upload', 'list', 'delete', 'replace', 'thumbs'].includes(action)) return fail('Acción no válida.', 400);
+    if (!['list', 'thumbs'].includes(action) && !color) return fail('Falta el color.', 400);
 
     // Validar la sesión PIN de Menudeo (la RPC falla si el token caducó)
     const menudeo = createClient(MENUDEO_URL, MENUDEO_KEY, { auth: { persistSession: false } });
@@ -92,6 +92,26 @@ export async function POST(req: Request) {
     for (const f of files) {
       if (!f.type.startsWith('image/')) return fail('Solo se aceptan imágenes.', 400);
       if (f.size > MAX_BYTES) return fail('Cada foto debe pesar máximo 5 MB.', 400);
+    }
+
+    /* ---------- MINIATURAS (primera foto de cada modelo) ---------- */
+    if (action === 'thumbs') {
+      const [mods, vars, imgs] = await Promise.all([
+        w.from('modelos').select('id,modelo'),
+        w.from('variantes').select('id,modelo_id'),
+        w.from('imagenes').select('variante_id,url,orden').order('orden', { ascending: true }),
+      ]);
+      const err = mods.error || vars.error || imgs.error;
+      if (err) throw new Error(err.message);
+      const modeloDeVariante = new Map((vars.data || []).map(v => [v.id, v.modelo_id]));
+      const nombre = new Map((mods.data || []).map(m => [m.id, norm(m.modelo)]));
+      const thumbs: Record<string, string> = {};
+      for (const img of imgs.data || []) {
+        const mid = modeloDeVariante.get(img.variante_id);
+        const n = mid != null ? nombre.get(mid) : undefined;
+        if (n && !thumbs[n]) thumbs[n] = img.url;
+      }
+      return NextResponse.json({ thumbs });
     }
 
     /* ---------- LISTAR ---------- */
