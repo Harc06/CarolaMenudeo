@@ -691,3 +691,29 @@ body,.app-shell,.app-body{min-width:0;max-width:100%}
   .catalog-chevron{position:absolute;right:12px;bottom:12px;margin:0}
   .catalog-model-trigger strong{font-size:17px}
 }
+
+/* Apartados */
+.apartado-card{padding:18px 20px;background:var(--surface);border:1px solid var(--line);border-radius:20px;box-shadow:var(--shadow)}
+.apartado-card.is-late{border-color:var(--danger)}
+.apartado-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.apartado-head>div{display:grid;gap:4px;min-width:0}
+.apartado-head strong{font-size:17px;font-weight:800;overflow-wrap:anywhere}
+.apartado-fecha{font-size:13px;color:var(--muted)}
+.apartado-fecha.late{color:var(--danger);font-weight:800}
+.apartado-fecha.today{color:var(--accent-ink);font-weight:800}
+.apartado-lineas{margin:12px 0 0;padding:10px 0 0;list-style:none;border-top:1px solid var(--line);display:grid;gap:6px;font-size:14px}
+.apartado-comentario{margin:10px 0 0;padding:10px 12px;border-radius:12px;background:var(--canvas);font-size:14px;line-height:1.45}
+.apartado-anticipo{margin:10px 0 0;font-size:13px;color:var(--muted)}
+.apartado-anticipo strong{color:var(--ink)}
+.apartado-estado{margin:12px 0 0;font-size:13px;font-weight:700;color:var(--muted)}
+.apartado-actions button.ok{background:var(--dark);color:var(--surface)}
+.apartado-actions button.ok:hover{background:var(--dark-hover)}
+.action-list{display:grid;gap:10px}
+.action-list button{display:grid;gap:4px;width:100%;padding:14px 16px;border:1px solid var(--line);border-radius:18px;background:var(--canvas);color:var(--ink);text-align:left}
+.action-list button strong{font-size:16px;font-weight:800}
+.action-list button small{font-size:13px;line-height:1.4;color:var(--muted)}
+.action-list button.primary{background:var(--dark);border-color:var(--dark);color:var(--surface)}
+.action-list button.primary small{color:var(--surface);opacity:.8}
+.action-list button.danger strong{color:var(--danger)}
+.action-list button:disabled{opacity:.5}
+.apartados-screen .note-fields select{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:15px}
