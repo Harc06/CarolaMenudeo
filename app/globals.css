@@ -717,3 +717,8 @@ body,.app-shell,.app-body{min-width:0;max-width:100%}
 .action-list button.danger strong{color:var(--danger)}
 .action-list button:disabled{opacity:.5}
 .apartados-screen .note-fields select{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-size:15px}
+
+/* Apartados: fecha y hora lado a lado; evita que iOS desborde los campos de fecha y hora */
+.fecha-hora{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px}
+.note-fields input[type="date"],.note-fields input[type="time"]{display:block;width:100%;min-width:0;max-width:100%;min-height:50px;-webkit-appearance:none;appearance:none;text-align:left}
+.note-fields input[type="date"]::-webkit-date-and-time-value,.note-fields input[type="time"]::-webkit-date-and-time-value{text-align:left}

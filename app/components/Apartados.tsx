@@ -13,7 +13,7 @@ import NoteSheet,{type SalePrefill} from './NoteSheet';
  */
 
 type Linea={modelo:string;color:string;talla:string;cantidad:number;precio:number};
-type Apartado={id:number;cliente:string;fecha_entrega:string|null;comentario:string;lineas:Linea[];total:number;anticipo:number;cuenta_anticipo:string|null;estado:'apartado'|'entregado'|'cancelado';venta_id:string|null;cerrado_en:string|null;created_at:string};
+type Apartado={id:number;cliente:string;fecha_entrega:string|null;hora_entrega:string|null;comentario:string;lineas:Linea[];total:number;anticipo:number;cuenta_anticipo:string|null;estado:'apartado'|'entregado'|'cancelado';venta_id:string|null;cerrado_en:string|null;created_at:string};
 type Item={modelo:string;color:string;precio_venta:number;talla_3:number;talla_4:number;talla_5:number;talla_6:number};
 type Draft={key:number;modelo:string;color:string;talla:string;cantidad:string;precio:string};
 type Estado=Apartado['estado'];
@@ -26,15 +26,21 @@ const fmtFecha=(k:string)=>k.slice(0,10).split('-').reverse().join('/');
 const emptyDraft=(key:number):Draft=>({key,modelo:'',color:'',talla:'',cantidad:'1',precio:''});
 const stockDe=(it:Item|undefined,t:string)=>it?Number((it as unknown as Record<string,number>)['talla_'+t]||0):0;
 const cuentaLabel=(c:string|null)=>c==='bbva'?'Banco':'Efectivo';
+const fmtHora=(h:string)=>{const [hh,mm]=h.split(':');const n=Number(hh);return `${n%12||12}:${mm} ${n<12?'a. m.':'p. m.'}`};
+const nowHM=()=>new Intl.DateTimeFormat('en-GB',{timeZone:'America/Mexico_City',hour:'2-digit',minute:'2-digit',hour12:false}).format(new Date());
+// Pendientes: fecha y hora de entrega, de la más temprana a la más tarde (sin fecha/hora al final)
+const ordenPendientes=(a:Apartado,b:Apartado)=>(a.fecha_entrega||'9999-99-99').localeCompare(b.fecha_entrega||'9999-99-99')||(a.hora_entrega||'99:99').localeCompare(b.hora_entrega||'99:99')||a.id-b.id;
+const ordenCerrados=(a:Apartado,b:Apartado)=>(b.cerrado_en||b.created_at).localeCompare(a.cerrado_en||a.created_at);
 
 export default function Apartados(){
  const [today]=useState(()=>localDay(new Date()));
+ const [ahora]=useState(()=>nowHM());
  const [list,setList]=useState<Apartado[]>([]);
  const [items,setItems]=useState<Item[]>([]);
  const [filtro,setFiltro]=useState<Estado>('apartado');
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [formOpen,setFormOpen]=useState(false),[formError,setFormError]=useState('');
- const [cliente,setCliente]=useState(''),[fecha,setFecha]=useState(''),[comentario,setComentario]=useState('');
+ const [cliente,setCliente]=useState(''),[fecha,setFecha]=useState(''),[hora,setHora]=useState(''),[comentario,setComentario]=useState('');
  const [drafts,setDrafts]=useState<Draft[]>([emptyDraft(1)]);
  const [anticipo,setAnticipo]=useState(''),[cuenta,setCuenta]=useState<'efectivo'|'bbva'>('efectivo');
  const [accion,setAccion]=useState<{tipo:'entregar'|'cancelar';ap:Apartado}|null>(null);
@@ -52,7 +58,7 @@ export default function Apartados(){
  useEffect(()=>{let active=true;fetchData().then(r=>{if(active)apply(r)});return()=>{active=false}},[fetchData,apply]);
 
  const conteo=useMemo(()=>({apartado:list.filter(x=>x.estado==='apartado').length,entregado:list.filter(x=>x.estado==='entregado').length,cancelado:list.filter(x=>x.estado==='cancelado').length}),[list]);
- const visibles=list.filter(x=>x.estado===filtro);
+ const visibles=list.filter(x=>x.estado===filtro).sort(filtro==='apartado'?ordenPendientes:ordenCerrados);
 
  /* ---------- Formulario ---------- */
  const modelos=useMemo(()=>[...new Set(items.filter(i=>TALLAS.some(t=>stockDe(i,t)>0)).map(i=>i.modelo))].sort((a,b)=>a.localeCompare(b,'es',{numeric:true})),[items]);
@@ -63,7 +69,7 @@ export default function Apartados(){
  const setDraft=(key:number,patch:Partial<Draft>)=>setDrafts(ds=>ds.map(d=>d.key===key?{...d,...patch}:d));
  const total=drafts.reduce((n,d)=>n+(Number(d.cantidad)||0)*(Number(d.precio)||0),0);
 
- const abrirNuevo=()=>{setCliente('');setFecha('');setComentario('');setDrafts([emptyDraft(1)]);setAnticipo('');setCuenta('efectivo');setFormError('');setFormOpen(true)};
+ const abrirNuevo=()=>{setCliente('');setFecha('');setHora('');setComentario('');setDrafts([emptyDraft(1)]);setAnticipo('');setCuenta('efectivo');setFormError('');setFormOpen(true)};
  const guardar=async()=>{
   if(busy)return;
   if(!cliente.trim()){setFormError('Escribe el nombre del cliente.');return}
@@ -77,7 +83,7 @@ export default function Apartados(){
   const ant=Number(anticipo||0);
   if(!Number.isFinite(ant)||ant<0||ant>total||Math.abs(Math.round(ant*100)-ant*100)>0.00001){setFormError('El anticipo debe estar entre $0 y el total del apartado.');return}
   setBusy(true);setFormError('');
-  const {error:e}=await getSupabaseClient().rpc('menudeo_apartado_action',{p_token:getAdminToken(),p_action:'create',p_data:{cliente:cliente.trim(),fecha_entrega:fecha||null,comentario:comentario.trim(),anticipo:ant,cuenta_anticipo:cuenta,lineas:drafts.map(d=>({modelo:d.modelo,color:d.color,talla:d.talla,cantidad:Number(d.cantidad),precio:Number(d.precio)}))}});
+  const {error:e}=await getSupabaseClient().rpc('menudeo_apartado_action',{p_token:getAdminToken(),p_action:'create',p_data:{cliente:cliente.trim(),fecha_entrega:fecha||null,hora_entrega:hora||null,comentario:comentario.trim(),anticipo:ant,cuenta_anticipo:cuenta,lineas:drafts.map(d=>({modelo:d.modelo,color:d.color,talla:d.talla,cantidad:Number(d.cantidad),precio:Number(d.precio)}))}});
   setBusy(false);
   if(e){setFormError(e.message);return}
   setFormOpen(false);setFiltro('apartado');await load();
@@ -102,12 +108,14 @@ export default function Apartados(){
  };
 
  const fechaInfo=(ap:Apartado)=>{
-  if(!ap.fecha_entrega)return {texto:'Sin fecha de entrega',clase:''};
+  const h=ap.hora_entrega?ap.hora_entrega.slice(0,5):'';
+  const conHora=h?' · '+fmtHora(h):'';
+  if(!ap.fecha_entrega)return {texto:h?'Sin fecha · '+fmtHora(h):'Sin fecha de entrega',clase:''};
   const f=ap.fecha_entrega.slice(0,10);
-  if(ap.estado!=='apartado')return {texto:'Entrega '+fmtFecha(f),clase:''};
-  if(f<today)return {texto:'Atrasado · '+fmtFecha(f),clase:'late'};
-  if(f===today)return {texto:'Entregar hoy',clase:'today'};
-  return {texto:'Entregar '+fmtFecha(f),clase:''};
+  if(ap.estado!=='apartado')return {texto:'Entrega '+fmtFecha(f)+conHora,clase:''};
+  if(f<today||(f===today&&h&&h<ahora))return {texto:'Atrasado · '+(f===today?'hoy':fmtFecha(f))+conHora,clase:'late'};
+  if(f===today)return {texto:'Entregar hoy'+conHora,clase:'today'};
+  return {texto:'Entregar '+fmtFecha(f)+conHora,clase:''};
  };
 
  return <section className="section-screen sales-register apartados-screen">
@@ -133,7 +141,7 @@ export default function Apartados(){
    <div className="note-sheet-head"><div><span className="eyebrow">CAROLA MENUDEO</span><h2>Nuevo apartado</h2></div><button type="button" className="note-close" aria-label="Cerrar" onClick={()=>setFormOpen(false)} disabled={busy}>×</button></div>
    <div className="note-fields purchase-fields">
     <label>Cliente<input value={cliente} maxLength={120} placeholder="Nombre del cliente" onChange={e=>setCliente(e.target.value)}/></label>
-    <label>Fecha de entrega<input type="date" value={fecha} min={today} onChange={e=>setFecha(e.target.value)}/></label>
+    <div className="fecha-hora"><label>Fecha de entrega<input type="date" value={fecha} min={today} onChange={e=>setFecha(e.target.value)}/></label><label>Hora<input type="time" value={hora} step={300} onChange={e=>setHora(e.target.value)}/></label></div>
     <label>Comentario<textarea rows={2} maxLength={300} value={comentario} placeholder="Ej. apartado para entregar el viernes en la tarde" onChange={e=>setComentario(e.target.value)}/></label>
     <h3>Pares</h3>
     {drafts.map((d,idx)=>{const colores=coloresDe(d.modelo);const it=itemDe(d.modelo,d.color);return <div className="note-line" key={d.key}>
