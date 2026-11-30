@@ -18,6 +18,9 @@ const logoUrl=(v:Vendedor)=>`${SITE}/menudeo/logo/${v.slug}?v=${v.logo_v}`;
 const PANEL_URL=`${SITE}/menudeo/vendedor/`;
 const slugify=(s:string)=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
 const fmtWa=(w:string)=>w.replace(/(\d{3})(\d{3})(\d{4})/,'$1 $2 $3');
+// Acepta el número con o sin clave del país (+52 / 521) y lo deja en 10 dígitos
+const normWa=(s:string)=>{const d=s.replace(/\D/g,'');if(d.length===13&&d.startsWith('521'))return d.slice(3);if(d.length===12&&d.startsWith('52'))return d.slice(2);return d};
+const waError=(s:string)=>{const d=normWa(s);if(!d)return 'Escribe el WhatsApp del vendedor.';if(d.length!==10)return `El celular debe tener 10 dígitos (llevas ${d.length}). Ej. 477 123 4567.`;if(d.startsWith('52'))return 'Parece que escribiste el 52 del país y faltan dígitos. Escribe sólo los 10 dígitos del celular, ej. 477 123 4567.';return ''};
 const emptyForm:Form={id:null,nombre:'',empresa:'',slug:'',whatsapp:'',pin:'',activo:true};
 
 export default function Vendedores(){
@@ -34,10 +37,10 @@ export default function Vendedores(){
  const abrir=(v?:Vendedor)=>{setForm(v?{id:v.id,nombre:v.nombre,empresa:v.empresa||'',slug:v.slug,whatsapp:v.whatsapp,pin:'',activo:v.activo}:emptyForm);setSlugTouched(!!v);setFormError('')};
  const guardar=async()=>{
   if(!form||busy)return;
-  const wa=form.whatsapp.replace(/\D/g,'');
+  const wa=normWa(form.whatsapp);
   if(!form.nombre.trim()){setFormError('Escribe el nombre del vendedor.');return}
   if(!form.id&&!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(form.slug)){setFormError('El enlace sólo puede tener letras minúsculas, números y guiones.');return}
-  if(!/^\d{10}$/.test(wa)){setFormError('El WhatsApp debe tener 10 dígitos.');return}
+  {const we=waError(form.whatsapp);if(we){setFormError(we);return}}
   if((!form.id||form.pin)&&!/^\d{4}$/.test(form.pin)){setFormError('El PIN debe tener 4 dígitos.');return}
   setBusy(true);setFormError('');
   const data=form.id?{id:form.id,nombre:form.nombre.trim(),empresa:form.empresa,whatsapp:wa,activo:form.activo,...(form.pin?{pin:form.pin}:{})}:{nombre:form.nombre.trim(),empresa:form.empresa,slug:form.slug,whatsapp:wa,pin:form.pin};
@@ -95,7 +98,8 @@ export default function Vendedores(){
     <label>Usuario y enlace{form.id?<input value={form.slug} disabled/>:<input value={form.slug} maxLength={40} placeholder="ana-lopez" onChange={e=>{setSlugTouched(true);setForm(f=>f&&({...f,slug:e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,'')}))}}/>}</label>
     <p className="internal-note">Catálogo: {catalogoUrl(form.slug||'…').replace('https://','')}{form.id?' (el enlace no cambia)':''}</p>
     <label>Empresa (opcional, el vendedor también la puede cambiar)<input value={form.empresa} maxLength={40} placeholder="Ej. Calzado Abella" onChange={e=>setForm(f=>f&&({...f,empresa:e.target.value}))}/></label>
-    <label>WhatsApp (recibe los pedidos)<input inputMode="numeric" value={form.whatsapp} maxLength={14} placeholder="10 dígitos" onChange={e=>setForm(f=>f&&({...f,whatsapp:e.target.value}))}/></label>
+    <label>WhatsApp del vendedor (recibe los pedidos)<input inputMode="tel" value={form.whatsapp} maxLength={20} placeholder="477 123 4567" onChange={e=>setForm(f=>f&&({...f,whatsapp:e.target.value}))}/></label>
+    {form.whatsapp.trim()&&(waError(form.whatsapp)?<p className="note-error">{waError(form.whatsapp)}</p>:<p className="internal-note">Los pedidos llegarán a +52 {fmtWa(normWa(form.whatsapp))}. <a href={'https://wa.me/52'+normWa(form.whatsapp)} target="_blank" rel="noopener noreferrer">Probar en WhatsApp</a></p>)}
     <label>{form.id?'Nuevo PIN (déjalo vacío para no cambiarlo)':'PIN de 4 dígitos'}<input inputMode="numeric" autoComplete="off" value={form.pin} maxLength={4} placeholder="••••" onChange={e=>setForm(f=>f&&({...f,pin:e.target.value.replace(/\D/g,'')}))}/></label>
     {form.id&&(()=>{const cur=list.find(x=>x.id===form.id);return cur?.logo_v?<div className="vendedor-logo-row"><img className="vendedor-logo" src={logoUrl(cur)} alt="Logo actual"/><button type="button" disabled={busy} onClick={()=>void quitarLogo(cur)}>Quitar logo</button></div>:null})()}
     {form.id&&<label className="vendedor-toggle"><input type="checkbox" checked={form.activo} onChange={e=>setForm(f=>f&&({...f,activo:e.target.checked}))}/> Activo (si lo pausas, su catálogo y su panel dejan de funcionar)</label>}
