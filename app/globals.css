@@ -732,3 +732,7 @@ body,.app-shell,.app-body{min-width:0;max-width:100%}
 .vendedor-link{display:block;font-size:13px;font-weight:700;color:var(--accent);overflow-wrap:anywhere;margin-bottom:12px}
 .vendedor-toggle{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;font-size:14px}
 .vendedor-toggle input{width:20px;height:20px;flex:none}
+.vendedor-card .apartado-head{align-items:center}
+.vendedor-logo{flex:none;width:auto;height:44px;max-width:96px;object-fit:contain;border-radius:8px;background:#fff;padding:3px;border:1px solid var(--line)}
+.vendedor-logo-row{display:flex;align-items:center;gap:12px}
+.vendedor-logo-row button{border:1px solid var(--line);background:var(--surface);color:var(--danger);border-radius:999px;padding:8px 14px;font-weight:700}

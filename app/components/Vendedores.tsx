@@ -9,11 +9,12 @@ import {getAdminToken} from '../../lib/admin-session';
  * Ellos sólo pueden cambiar sus precios (nunca menos que tu precio público) desde su panel.
  */
 
-type Vendedor={id:number;nombre:string;empresa:string|null;slug:string;whatsapp:string;activo:boolean;created_at:string;modelos_con_precio:number};
+type Vendedor={id:number;nombre:string;empresa:string|null;logo_v:number|null;slug:string;whatsapp:string;activo:boolean;created_at:string;modelos_con_precio:number};
 type Form={id:number|null;nombre:string;empresa:string;slug:string;whatsapp:string;pin:string;activo:boolean};
 
 const SITE='https://calzadocarola.com';
 const catalogoUrl=(slug:string)=>`${SITE}/menudeo/v/${slug}`;
+const logoUrl=(v:Vendedor)=>`${SITE}/menudeo/logo/${v.slug}?v=${v.logo_v}`;
 const PANEL_URL=`${SITE}/menudeo/vendedor/`;
 const slugify=(s:string)=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
 const fmtWa=(w:string)=>w.replace(/(\d{3})(\d{3})(\d{4})/,'$1 $2 $3');
@@ -45,9 +46,17 @@ export default function Vendedores(){
   if(e){setFormError(e.message);return}
   setForm(null);void load();
  };
+ const quitarLogo=async(v:Vendedor)=>{
+  if(busy||!window.confirm(`¿Quitar el logo de ${v.empresa||v.nombre}? Su catálogo mostrará el nombre de la empresa.`))return;
+  setBusy(true);
+  const {error:e}=await getSupabaseClient().rpc('menudeo_vendedores_admin',{p_token:getAdminToken(),p_action:'update',p_data:{id:v.id,quitar_logo:true}});
+  setBusy(false);
+  if(e){setFormError(e.message);return}
+  void load();
+ };
  const copiar=async(texto:string,key:string)=>{try{await navigator.clipboard.writeText(texto);setCopied(key);setTimeout(()=>setCopied(c=>c===key?'':c),1800)}catch{window.prompt('Copia el enlace:',texto)}};
  const enviar=(v:Vendedor)=>{
-  const msg=`Hola ${v.nombre} 👋\n\nTu catálogo para clientes:\n${catalogoUrl(v.slug)}\n\nTu panel para poner tus precios y el nombre de tu empresa:\n${PANEL_URL}\nUsuario: ${v.slug}\n\nEn el panel ves tu costo de cada modelo. Los modelos sin precio no aparecen en tu catálogo.`;
+  const msg=`Hola ${v.nombre} 👋\n\nTu catálogo para clientes:\n${catalogoUrl(v.slug)}\n\nTu panel para poner tus precios, el nombre de tu empresa y tu logo:\n${PANEL_URL}\nUsuario: ${v.slug}\n\nEn el panel ves tu costo de cada modelo. Los modelos sin precio no aparecen en tu catálogo.`;
   window.open('https://wa.me/52'+v.whatsapp+'?text='+encodeURIComponent(msg),'_blank','noopener');
  };
 
@@ -58,7 +67,7 @@ export default function Vendedores(){
   {error&&<p className="note-error" role="alert">{error}</p>}
   {loading?<p className="list-summary">Cargando vendedores…</p>:list.length===0?<div className="section-placeholder"><h2>Sin vendedores</h2><p>Da de alta a un vendedor para generarle su catálogo y su PIN.</p></div>:
   <div className="sales-list">{list.map(v=><article className={'apartado-card vendedor-card'+(v.activo?'':' is-off')} key={v.id}>
-   <div className="apartado-head"><div><strong>{v.nombre}</strong><small>{v.empresa?<>Empresa <b>{v.empresa}</b> · </>:''}WhatsApp {fmtWa(v.whatsapp)} · usuario <b>{v.slug}</b></small></div><span className={'vendedor-badge'+(v.activo?'':' off')}>{v.activo?'Activo':'Pausado'}</span></div>
+   <div className="apartado-head">{v.logo_v?<img className="vendedor-logo" src={logoUrl(v)} alt={'Logo de '+(v.empresa||v.nombre)}/>:null}<div><strong>{v.nombre}</strong><small>{v.empresa?<>Empresa <b>{v.empresa}</b> · </>:''}WhatsApp {fmtWa(v.whatsapp)} · usuario <b>{v.slug}</b></small></div><span className={'vendedor-badge'+(v.activo?'':' off')}>{v.activo?'Activo':'Pausado'}</span></div>
    <p className="vendedor-stat">{v.modelos_con_precio===0?'Aún no pone precios: su catálogo está vacío.':`${v.modelos_con_precio} ${v.modelos_con_precio===1?'modelo':'modelos'} con precio en su catálogo`}</p>
    <a className="vendedor-link" href={catalogoUrl(v.slug)} target="_blank" rel="noopener noreferrer">{catalogoUrl(v.slug).replace('https://','')}</a>
    <div className="sale-record-actions">
@@ -78,6 +87,7 @@ export default function Vendedores(){
     <label>Empresa (opcional, el vendedor también la puede cambiar)<input value={form.empresa} maxLength={40} placeholder="Ej. Calzado Abella" onChange={e=>setForm(f=>f&&({...f,empresa:e.target.value}))}/></label>
     <label>WhatsApp (recibe los pedidos)<input inputMode="numeric" value={form.whatsapp} maxLength={14} placeholder="10 dígitos" onChange={e=>setForm(f=>f&&({...f,whatsapp:e.target.value}))}/></label>
     <label>{form.id?'Nuevo PIN (déjalo vacío para no cambiarlo)':'PIN de 4 dígitos'}<input inputMode="numeric" autoComplete="off" value={form.pin} maxLength={4} placeholder="••••" onChange={e=>setForm(f=>f&&({...f,pin:e.target.value.replace(/\D/g,'')}))}/></label>
+    {form.id&&(()=>{const cur=list.find(x=>x.id===form.id);return cur?.logo_v?<div className="vendedor-logo-row"><img className="vendedor-logo" src={logoUrl(cur)} alt="Logo actual"/><button type="button" disabled={busy} onClick={()=>void quitarLogo(cur)}>Quitar logo</button></div>:null})()}
     {form.id&&<label className="vendedor-toggle"><input type="checkbox" checked={form.activo} onChange={e=>setForm(f=>f&&({...f,activo:e.target.checked}))}/> Activo (si lo pausas, su catálogo y su panel dejan de funcionar)</label>}
     {formError&&<p className="note-error" role="alert">{formError}</p>}
    </div>
