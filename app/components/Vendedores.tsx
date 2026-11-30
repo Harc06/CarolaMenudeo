@@ -1,0 +1,86 @@
+'use client';
+import {useCallback,useEffect,useState} from 'react';
+import {getSupabaseClient} from '../../lib/supabase/client';
+import {getAdminToken} from '../../lib/admin-session';
+
+/*
+ * Vendedores: empleados que revenden el menudeo con su propio catálogo y precios.
+ * Su costo es tu precio - $50 (o el precio de oferta si el modelo está en oferta).
+ * Ellos sólo pueden cambiar sus precios (nunca menos que tu precio público) desde su panel.
+ */
+
+type Vendedor={id:number;nombre:string;slug:string;whatsapp:string;activo:boolean;created_at:string;modelos_con_precio:number};
+type Form={id:number|null;nombre:string;slug:string;whatsapp:string;pin:string;activo:boolean};
+
+const SITE='https://calzadocarola.com';
+const catalogoUrl=(slug:string)=>`${SITE}/menudeo/v/${slug}`;
+const PANEL_URL=`${SITE}/menudeo/vendedor/`;
+const slugify=(s:string)=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
+const fmtWa=(w:string)=>w.replace(/(\d{3})(\d{3})(\d{4})/,'$1 $2 $3');
+const emptyForm:Form={id:null,nombre:'',slug:'',whatsapp:'',pin:'',activo:true};
+
+export default function Vendedores(){
+ const [list,setList]=useState<Vendedor[]>([]);
+ const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [form,setForm]=useState<Form|null>(null),[formError,setFormError]=useState(''),[slugTouched,setSlugTouched]=useState(false);
+ const [copied,setCopied]=useState('');
+
+ const fetchList=useCallback(()=>getSupabaseClient().rpc('menudeo_vendedores_admin',{p_token:getAdminToken(),p_action:'list',p_data:{}}),[]);
+ const apply=useCallback(({data,error:e}:Awaited<ReturnType<typeof fetchList>>)=>{setLoading(false);if(e){setError(e.message);return}setError('');setList((data||[]) as Vendedor[])},[]);
+ const load=useCallback(async()=>apply(await fetchList()),[fetchList,apply]);
+ useEffect(()=>{let active=true;fetchList().then(r=>{if(active)apply(r)});return()=>{active=false}},[fetchList,apply]);
+
+ const abrir=(v?:Vendedor)=>{setForm(v?{id:v.id,nombre:v.nombre,slug:v.slug,whatsapp:v.whatsapp,pin:'',activo:v.activo}:emptyForm);setSlugTouched(!!v);setFormError('')};
+ const guardar=async()=>{
+  if(!form||busy)return;
+  const wa=form.whatsapp.replace(/\D/g,'');
+  if(!form.nombre.trim()){setFormError('Escribe el nombre del vendedor.');return}
+  if(!form.id&&!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(form.slug)){setFormError('El enlace sólo puede tener letras minúsculas, números y guiones.');return}
+  if(!/^\d{10}$/.test(wa)){setFormError('El WhatsApp debe tener 10 dígitos.');return}
+  if((!form.id||form.pin)&&!/^\d{4}$/.test(form.pin)){setFormError('El PIN debe tener 4 dígitos.');return}
+  setBusy(true);setFormError('');
+  const data=form.id?{id:form.id,nombre:form.nombre.trim(),whatsapp:wa,activo:form.activo,...(form.pin?{pin:form.pin}:{})}:{nombre:form.nombre.trim(),slug:form.slug,whatsapp:wa,pin:form.pin};
+  const {error:e}=await getSupabaseClient().rpc('menudeo_vendedores_admin',{p_token:getAdminToken(),p_action:form.id?'update':'create',p_data:data});
+  setBusy(false);
+  if(e){setFormError(e.message);return}
+  setForm(null);void load();
+ };
+ const copiar=async(texto:string,key:string)=>{try{await navigator.clipboard.writeText(texto);setCopied(key);setTimeout(()=>setCopied(c=>c===key?'':c),1800)}catch{window.prompt('Copia el enlace:',texto)}};
+ const enviar=(v:Vendedor)=>{
+  const msg=`Hola ${v.nombre} 👋\n\nTu catálogo para clientes:\n${catalogoUrl(v.slug)}\n\nTu panel para poner tus precios:\n${PANEL_URL}\nUsuario: ${v.slug}\n\nEn el panel ves tu costo de cada modelo. Los modelos sin precio no aparecen en tu catálogo.`;
+  window.open('https://wa.me/52'+v.whatsapp+'?text='+encodeURIComponent(msg),'_blank','noopener');
+ };
+
+ return <section className="section-screen sales-register vendedores-screen">
+  <div className="eyebrow">CAROLA MENUDEO</div><h1>Vendedores</h1>
+  <p>Cada vendedor tiene su catálogo público y un panel donde sólo cambia sus precios. Su costo es tu precio − $50 (los modelos en oferta, al precio de oferta) y no puede vender más barato que tu catálogo.</p>
+  <button type="button" className="sale-action" onClick={()=>abrir()}>+ Nuevo vendedor</button>
+  {error&&<p className="note-error" role="alert">{error}</p>}
+  {loading?<p className="list-summary">Cargando vendedores…</p>:list.length===0?<div className="section-placeholder"><h2>Sin vendedores</h2><p>Da de alta a un vendedor para generarle su catálogo y su PIN.</p></div>:
+  <div className="sales-list">{list.map(v=><article className={'apartado-card vendedor-card'+(v.activo?'':' is-off')} key={v.id}>
+   <div className="apartado-head"><div><strong>{v.nombre}</strong><small>WhatsApp {fmtWa(v.whatsapp)} · usuario <b>{v.slug}</b></small></div><span className={'vendedor-badge'+(v.activo?'':' off')}>{v.activo?'Activo':'Pausado'}</span></div>
+   <p className="vendedor-stat">{v.modelos_con_precio===0?'Aún no pone precios: su catálogo está vacío.':`${v.modelos_con_precio} ${v.modelos_con_precio===1?'modelo':'modelos'} con precio en su catálogo`}</p>
+   <a className="vendedor-link" href={catalogoUrl(v.slug)} target="_blank" rel="noopener noreferrer">{catalogoUrl(v.slug).replace('https://','')}</a>
+   <div className="sale-record-actions">
+    <button type="button" onClick={()=>void copiar(catalogoUrl(v.slug),'c'+v.id)}>{copied==='c'+v.id?'¡Copiado!':'Copiar catálogo'}</button>
+    <button type="button" onClick={()=>enviar(v)}>Enviar accesos</button>
+    <button type="button" onClick={()=>abrir(v)}>Editar</button>
+   </div>
+  </article>)}</div>}
+  <p className="internal-note">Panel de vendedores: {PANEL_URL.replace('https://','')} (entran con su usuario y PIN).</p>
+
+  {form&&<div className="note-overlay" onMouseDown={e=>{if(e.target===e.currentTarget&&!busy)setForm(null)}}><section className="note-sheet purchase-sheet" role="dialog" aria-modal="true" aria-label={form.id?'Editar vendedor':'Nuevo vendedor'}>
+   <div className="note-sheet-head"><div><span className="eyebrow">CAROLA MENUDEO</span><h2>{form.id?'Editar vendedor':'Nuevo vendedor'}</h2></div><button type="button" className="note-close" aria-label="Cerrar" onClick={()=>setForm(null)} disabled={busy}>×</button></div>
+   <div className="note-fields purchase-fields">
+    <label>Nombre<input value={form.nombre} maxLength={80} placeholder="Ej. Ana López" onChange={e=>{const nombre=e.target.value;setForm(f=>f&&({...f,nombre,slug:slugTouched?f.slug:slugify(nombre)}))}}/></label>
+    <label>Usuario y enlace{form.id?<input value={form.slug} disabled/>:<input value={form.slug} maxLength={40} placeholder="ana-lopez" onChange={e=>{setSlugTouched(true);setForm(f=>f&&({...f,slug:e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,'')}))}}/>}</label>
+    <p className="internal-note">Catálogo: {catalogoUrl(form.slug||'…').replace('https://','')}{form.id?' (el enlace no cambia)':''}</p>
+    <label>WhatsApp (recibe los pedidos)<input inputMode="numeric" value={form.whatsapp} maxLength={14} placeholder="10 dígitos" onChange={e=>setForm(f=>f&&({...f,whatsapp:e.target.value}))}/></label>
+    <label>{form.id?'Nuevo PIN (déjalo vacío para no cambiarlo)':'PIN de 4 dígitos'}<input inputMode="numeric" autoComplete="off" value={form.pin} maxLength={4} placeholder="••••" onChange={e=>setForm(f=>f&&({...f,pin:e.target.value.replace(/\D/g,'')}))}/></label>
+    {form.id&&<label className="vendedor-toggle"><input type="checkbox" checked={form.activo} onChange={e=>setForm(f=>f&&({...f,activo:e.target.checked}))}/> Activo (si lo pausas, su catálogo y su panel dejan de funcionar)</label>}
+    {formError&&<p className="note-error" role="alert">{formError}</p>}
+   </div>
+   <div className="note-footer"><span/><button type="button" className="sale-action" disabled={busy} onClick={()=>void guardar()}>{busy?'Guardando…':'Guardar'}</button></div>
+  </section></div>}
+ </section>;
+}

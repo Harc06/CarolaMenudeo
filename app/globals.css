@@ -722,3 +722,13 @@ body,.app-shell,.app-body{min-width:0;max-width:100%}
 .fecha-hora{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:12px}
 .note-fields input[type="date"],.note-fields input[type="time"]{display:block;width:100%;min-width:0;max-width:100%;min-height:50px;-webkit-appearance:none;appearance:none;text-align:left}
 .note-fields input[type="date"]::-webkit-date-and-time-value,.note-fields input[type="time"]::-webkit-date-and-time-value{text-align:left}
+
+/* Vendedores */
+.vendedor-card.is-off{opacity:.7}
+.vendedor-card .apartado-head small{font-size:13px;color:var(--muted)}
+.vendedor-badge{flex:none;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;background:color-mix(in srgb,var(--green) 14%,transparent);color:var(--green)}
+.vendedor-badge.off{background:var(--chip);color:var(--muted)}
+.vendedor-stat{margin:10px 0 4px;font-size:14px}
+.vendedor-link{display:block;font-size:13px;font-weight:700;color:var(--accent);overflow-wrap:anywhere;margin-bottom:12px}
+.vendedor-toggle{display:flex!important;flex-direction:row!important;align-items:center;gap:10px;font-size:14px}
+.vendedor-toggle input{width:20px;height:20px;flex:none}
