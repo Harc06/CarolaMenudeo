@@ -62,7 +62,7 @@ export default function Vendedores(){
 
  return <section className="section-screen sales-register vendedores-screen">
   <div className="eyebrow">CAROLA MENUDEO</div><h1>Vendedores</h1>
-  <p>Cada vendedor tiene su catálogo público y un panel donde sólo cambia sus precios. Su catálogo lleva el nombre de su empresa como encabezado. Su costo es tu precio − $50 (los modelos en oferta, al precio de oferta) y no puede vender más barato que tu catálogo.</p>
+  <p>Cada vendedor tiene su catálogo público y un panel donde sólo cambia sus precios. Su catálogo lleva el nombre de su empresa como encabezado. Su costo es tu precio − $50 (los modelos en oferta, al precio de oferta) y no puede vender más barato que tu catálogo. Si subes un precio, al suyo se le suma la misma diferencia (le avisa en su panel); si lo bajas, su precio no cambia.</p>
   <button type="button" className="sale-action" onClick={()=>abrir()}>+ Nuevo vendedor</button>
   {error&&<p className="note-error" role="alert">{error}</p>}
   {loading?<p className="list-summary">Cargando vendedores…</p>:list.length===0?<div className="section-placeholder"><h2>Sin vendedores</h2><p>Da de alta a un vendedor para generarle su catálogo y su PIN.</p></div>:
