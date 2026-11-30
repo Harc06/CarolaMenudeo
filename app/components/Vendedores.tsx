@@ -9,12 +9,15 @@ import {getAdminToken} from '../../lib/admin-session';
  * Ellos sólo pueden cambiar sus precios (nunca menos que tu precio público) desde su panel.
  */
 
-type Vendedor={id:number;nombre:string;empresa:string|null;logo_v:number|null;slug:string;whatsapp:string;activo:boolean;created_at:string;modelos_con_precio:number};
+type Vendedor={id:number;nombre:string;empresa:string|null;logo_v:number|null;slug:string;enlace:string|null;whatsapp:string;activo:boolean;created_at:string;modelos_con_precio:number};
 type Form={id:number|null;nombre:string;empresa:string;slug:string;whatsapp:string;pin:string;activo:boolean};
 
 const SITE='https://calzadocarola.com';
 const catalogoUrl=(slug:string)=>`${SITE}/menudeo/v/${slug}`;
-const logoUrl=(v:Vendedor)=>`${SITE}/menudeo/logo/${v.slug}?v=${v.logo_v}`;
+const enlaceDe=(v:Vendedor)=>v.enlace||v.slug;
+const logoUrl=(v:Vendedor)=>`${SITE}/menudeo/logo/${enlaceDe(v)}?v=${v.logo_v}`;
+// Enlace que tendrá el catálogo con ese nombre de empresa (la base de datos agrega -2 si ya lo usa otro vendedor)
+const enlaceEmpresa=(empresa:string)=>{const e=empresa.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,36).replace(/-+$/,'');return e.length>=2?e:''};
 const PANEL_URL=`${SITE}/menudeo/vendedor/`;
 const slugify=(s:string)=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,40);
 const fmtWa=(w:string)=>w.replace(/(\d{3})(\d{3})(\d{4})/,'$1 $2 $3');
@@ -52,7 +55,7 @@ export default function Vendedores(){
  const eliminar=async()=>{
   if(!form?.id||busy)return;
   const v=list.find(x=>x.id===form.id);if(!v)return;
-  if(!window.confirm(`¿Eliminar a ${v.nombre}? Se borran sus precios y su catálogo (calzadocarola.com/menudeo/v/${v.slug}) deja de funcionar. Esto no se puede deshacer.\n\nSi sólo quieres detenerlo un tiempo, mejor desmarca “Activo”.`))return;
+  if(!window.confirm(`¿Eliminar a ${v.nombre}? Se borran sus precios y su catálogo (calzadocarola.com/menudeo/v/${enlaceDe(v)}) deja de funcionar. Esto no se puede deshacer.\n\nSi sólo quieres detenerlo un tiempo, mejor desmarca “Activo”.`))return;
   setBusy(true);setFormError('');
   const {error:e}=await getSupabaseClient().rpc('menudeo_vendedor_eliminar',{p_token:getAdminToken(),p_id:v.id});
   setBusy(false);
@@ -69,7 +72,7 @@ export default function Vendedores(){
  };
  const copiar=async(texto:string,key:string)=>{try{await navigator.clipboard.writeText(texto);setCopied(key);setTimeout(()=>setCopied(c=>c===key?'':c),1800)}catch{window.prompt('Copia el enlace:',texto)}};
  const enviar=(v:Vendedor)=>{
-  const msg=`Hola ${v.nombre} 👋\n\nTu catálogo para clientes:\n${catalogoUrl(v.slug)}\n\nTu panel para poner tus precios, el nombre de tu empresa y tu logo:\n${PANEL_URL}\nUsuario: ${v.slug}\n\nEn el panel ves tu costo de cada modelo. Los modelos sin precio no aparecen en tu catálogo.`;
+  const msg=`Hola ${v.nombre} 👋\n\nTu catálogo para clientes:\n${catalogoUrl(enlaceDe(v))}\n\nTu panel para poner tus precios, el nombre de tu empresa y tu logo:\n${PANEL_URL}\nUsuario: ${v.slug}\n\nEn el panel ves tu costo de cada modelo. Los modelos sin precio no aparecen en tu catálogo.`;
   window.open('https://wa.me/52'+v.whatsapp+'?text='+encodeURIComponent(msg),'_blank','noopener');
  };
 
@@ -82,9 +85,9 @@ export default function Vendedores(){
   <div className="sales-list">{list.map(v=><article className={'apartado-card vendedor-card'+(v.activo?'':' is-off')} key={v.id}>
    <div className="apartado-head">{v.logo_v?<img className="vendedor-logo" src={logoUrl(v)} alt={'Logo de '+(v.empresa||v.nombre)}/>:null}<div><strong>{v.nombre}</strong><small>{v.empresa?<>Empresa <b>{v.empresa}</b> · </>:''}WhatsApp {fmtWa(v.whatsapp)} · usuario <b>{v.slug}</b></small></div><span className={'vendedor-badge'+(v.activo?'':' off')}>{v.activo?'Activo':'Pausado'}</span></div>
    <p className="vendedor-stat">{v.modelos_con_precio===0?'Aún no pone precios: su catálogo está vacío.':`${v.modelos_con_precio} ${v.modelos_con_precio===1?'modelo':'modelos'} con precio en su catálogo`}</p>
-   <a className="vendedor-link" href={catalogoUrl(v.slug)} target="_blank" rel="noopener noreferrer">{catalogoUrl(v.slug).replace('https://','')}</a>
+   <a className="vendedor-link" href={catalogoUrl(enlaceDe(v))} target="_blank" rel="noopener noreferrer">{catalogoUrl(enlaceDe(v)).replace('https://','')}</a>
    <div className="sale-record-actions">
-    <button type="button" onClick={()=>void copiar(catalogoUrl(v.slug),'c'+v.id)}>{copied==='c'+v.id?'¡Copiado!':'Copiar catálogo'}</button>
+    <button type="button" onClick={()=>void copiar(catalogoUrl(enlaceDe(v)),'c'+v.id)}>{copied==='c'+v.id?'¡Copiado!':'Copiar catálogo'}</button>
     <button type="button" onClick={()=>enviar(v)}>Enviar accesos</button>
     <button type="button" onClick={()=>abrir(v)}>Editar o dar de baja</button>
    </div>
@@ -95,9 +98,9 @@ export default function Vendedores(){
    <div className="note-sheet-head"><div><span className="eyebrow">CAROLA MENUDEO</span><h2>{form.id?'Editar vendedor':'Nuevo vendedor'}</h2></div><button type="button" className="note-close" aria-label="Cerrar" onClick={()=>setForm(null)} disabled={busy}>×</button></div>
    <div className="note-fields purchase-fields">
     <label>Nombre<input value={form.nombre} maxLength={80} placeholder="Ej. Ana López" onChange={e=>{const nombre=e.target.value;setForm(f=>f&&({...f,nombre,slug:slugTouched?f.slug:slugify(nombre)}))}}/></label>
-    <label>Usuario y enlace{form.id?<input value={form.slug} disabled/>:<input value={form.slug} maxLength={40} placeholder="ana-lopez" onChange={e=>{setSlugTouched(true);setForm(f=>f&&({...f,slug:e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,'')}))}}/>}</label>
-    <p className="internal-note">Catálogo: {catalogoUrl(form.slug||'…').replace('https://','')}{form.id?' (el enlace no cambia)':''}</p>
+    <label>Usuario (para entrar a su panel){form.id?<input value={form.slug} disabled/>:<input value={form.slug} maxLength={40} placeholder="ana-lopez" onChange={e=>{setSlugTouched(true);setForm(f=>f&&({...f,slug:e.target.value.toLowerCase().replace(/[^a-z0-9-]/g,'')}))}}/>}</label>
     <label>Empresa (opcional, el vendedor también la puede cambiar)<input value={form.empresa} maxLength={40} placeholder="Ej. Calzado Abella" onChange={e=>setForm(f=>f&&({...f,empresa:e.target.value}))}/></label>
+    <p className="internal-note">Catálogo: {catalogoUrl(enlaceEmpresa(form.empresa)||(form.id?enlaceDe(list.find(x=>x.id===form.id)!):form.slug)||'…').replace('https://','')}{' '}(el enlace sigue al nombre de la empresa; los anteriores siguen funcionando)</p>
     <label>WhatsApp del vendedor (recibe los pedidos)<input inputMode="tel" value={form.whatsapp} maxLength={20} placeholder="477 123 4567" onChange={e=>setForm(f=>f&&({...f,whatsapp:e.target.value}))}/></label>
     {form.whatsapp.trim()&&(waError(form.whatsapp)?<p className="note-error">{waError(form.whatsapp)}</p>:<p className="internal-note">Los pedidos llegarán a +52 {fmtWa(normWa(form.whatsapp))}. <a href={'https://wa.me/52'+normWa(form.whatsapp)} target="_blank" rel="noopener noreferrer">Probar en WhatsApp</a></p>)}
     <label>{form.id?'Nuevo PIN (déjalo vacío para no cambiarlo)':'PIN de 4 dígitos'}<input inputMode="numeric" autoComplete="off" value={form.pin} maxLength={4} placeholder="••••" onChange={e=>setForm(f=>f&&({...f,pin:e.target.value.replace(/\D/g,'')}))}/></label>
