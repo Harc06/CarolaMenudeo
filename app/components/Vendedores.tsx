@@ -46,6 +46,16 @@ export default function Vendedores(){
   if(e){setFormError(e.message);return}
   setForm(null);void load();
  };
+ const eliminar=async()=>{
+  if(!form?.id||busy)return;
+  const v=list.find(x=>x.id===form.id);if(!v)return;
+  if(!window.confirm(`¿Eliminar a ${v.nombre}? Se borran sus precios y su catálogo (calzadocarola.com/menudeo/v/${v.slug}) deja de funcionar. Esto no se puede deshacer.\n\nSi sólo quieres detenerlo un tiempo, mejor desmarca “Activo”.`))return;
+  setBusy(true);setFormError('');
+  const {error:e}=await getSupabaseClient().rpc('menudeo_vendedor_eliminar',{p_token:getAdminToken(),p_id:v.id});
+  setBusy(false);
+  if(e){setFormError(e.message);return}
+  setForm(null);void load();
+ };
  const quitarLogo=async(v:Vendedor)=>{
   if(busy||!window.confirm(`¿Quitar el logo de ${v.empresa||v.nombre}? Su catálogo mostrará el nombre de la empresa.`))return;
   setBusy(true);
@@ -73,7 +83,7 @@ export default function Vendedores(){
    <div className="sale-record-actions">
     <button type="button" onClick={()=>void copiar(catalogoUrl(v.slug),'c'+v.id)}>{copied==='c'+v.id?'¡Copiado!':'Copiar catálogo'}</button>
     <button type="button" onClick={()=>enviar(v)}>Enviar accesos</button>
-    <button type="button" onClick={()=>abrir(v)}>Editar</button>
+    <button type="button" onClick={()=>abrir(v)}>Editar o dar de baja</button>
    </div>
   </article>)}</div>}
   <p className="internal-note">Panel de vendedores: {PANEL_URL.replace('https://','')} (entran con su usuario y PIN).</p>
@@ -91,7 +101,7 @@ export default function Vendedores(){
     {form.id&&<label className="vendedor-toggle"><input type="checkbox" checked={form.activo} onChange={e=>setForm(f=>f&&({...f,activo:e.target.checked}))}/> Activo (si lo pausas, su catálogo y su panel dejan de funcionar)</label>}
     {formError&&<p className="note-error" role="alert">{formError}</p>}
    </div>
-   <div className="note-footer"><span/><button type="button" className="sale-action" disabled={busy} onClick={()=>void guardar()}>{busy?'Guardando…':'Guardar'}</button></div>
+   <div className="note-footer">{form.id?<button type="button" className="vendedor-delete" disabled={busy} onClick={()=>void eliminar()}>Eliminar vendedor</button>:<span/>}<button type="button" className="sale-action" disabled={busy} onClick={()=>void guardar()}>{busy?'Guardando…':'Guardar'}</button></div>
   </section></div>}
  </section>;
 }
