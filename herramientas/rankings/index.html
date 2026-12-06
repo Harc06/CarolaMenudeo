@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Creador de Rankings Top 5</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@800;900&display=swap" rel="stylesheet">
+<style>
+  :root { --bg:#0f1115; --panel:#181b22; --line:#2a2f3a; --txt:#e8eaf0; --mut:#9aa0ad; --acc:#5be04a; }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--bg); color:var(--txt); font:15px/1.45 system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  header { padding:18px 24px; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:20px; }
+  header p { margin:4px 0 0; color:var(--mut); font-size:13px; }
+  main { display:grid; grid-template-columns: minmax(340px, 560px) 1fr; gap:24px; padding:24px; max-width:1300px; margin:0 auto; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  section { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:16px; margin-bottom:16px; }
+  section h2 { margin:0 0 10px; font-size:15px; }
+  label { display:block; font-size:13px; color:var(--mut); margin:8px 0 4px; }
+  input[type=text], input[type=number], select { width:100%; padding:9px 10px; background:#0f1115; color:var(--txt); border:1px solid var(--line); border-radius:8px; font:inherit; }
+  .hint { color:var(--mut); font-size:12px; margin-top:6px; }
+  .hint code { background:#0f1115; padding:1px 5px; border-radius:4px; color:#fff; }
+  .row { display:flex; gap:10px; align-items:center; }
+  .row > * { flex:1; }
+  button { padding:10px 14px; border-radius:8px; border:1px solid var(--line); background:#232834; color:var(--txt); font:inherit; cursor:pointer; }
+  button:hover:not(:disabled) { background:#2c3240; }
+  button:disabled { opacity:.45; cursor:not-allowed; }
+  button.primary { background:var(--acc); color:#08130a; border-color:var(--acc); font-weight:700; }
+  button.primary:hover:not(:disabled) { background:#6ff05e; }
+  .slot { display:grid; grid-template-columns: 54px 72px 1fr auto; gap:10px; align-items:center; padding:10px 0; border-top:1px solid var(--line); }
+  .slot:first-of-type { border-top:none; }
+  .rank { font:900 30px Montserrat, sans-serif; text-align:center; }
+  .thumb { width:72px; height:96px; border-radius:6px; background:#0f1115; border:1px dashed var(--line); object-fit:cover; display:block; cursor:pointer; }
+  .slot .fname { font-size:11px; color:var(--mut); margin-top:4px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:260px; }
+  .slot .btns { display:flex; flex-direction:column; gap:4px; }
+  .slot .btns button { padding:4px 8px; font-size:12px; }
+  .drop { border:2px dashed var(--line); border-radius:10px; padding:14px; text-align:center; color:var(--mut); }
+  .drop.over { border-color:var(--acc); color:var(--txt); }
+  .preview { position:sticky; top:16px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+  canvas { width:min(100%, 380px); aspect-ratio:9/16; background:#000; border-radius:10px; border:1px solid var(--line); }
+  .actions { display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  #status { color:var(--mut); font-size:13px; text-align:center; min-height:20px; }
+  progress { width:min(100%, 380px); }
+  #result { text-align:center; }
+  #result a { display:inline-block; margin-top:6px; color:#08130a; background:var(--acc); padding:10px 16px; border-radius:8px; font-weight:700; text-decoration:none; }
+  .hidden-videos { position:fixed; left:0; top:0; width:2px; height:2px; overflow:hidden; opacity:0.01; pointer-events:none; }
+  .warn { background:#2b2412; border:1px solid #5a4a18; color:#f3dc8f; padding:8px 10px; border-radius:8px; font-size:12px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏆 Creador de Rankings Top 5</h1>
+  <p>Une 5 clips en un video vertical 1080×1920 para Shorts, Reels y Facebook, con título, números y nombres. Todo pasa dentro de tu navegador: nada se sube a internet.</p>
+</header>
+
+<main>
+  <div>
+    <section>
+      <h2>1. Título</h2>
+      <label for="t1">Línea 1</label>
+      <input type="text" id="t1" value="Rankings *top5*">
+      <label for="t2">Línea 2</label>
+      <input type="text" id="t2" value="_cats_ moments">
+      <div class="hint">Pon una palabra entre <code>*asteriscos*</code> para pintarla de <b style="color:#5be04a">verde</b> y entre <code>_guiones bajos_</code> para <b style="color:#f6f03c">amarillo</b>. Lo mismo sirve en los nombres de los clips.</div>
+    </section>
+
+    <section>
+      <h2>2. Clips</h2>
+      <div class="drop" id="drop">
+        Arrastra aquí tus 5 clips, o
+        <div class="row" style="margin-top:8px">
+          <button id="pickFolder">📁 Elegir carpeta</button>
+          <button id="pickFiles">🎞️ Elegir archivos</button>
+        </div>
+        <div class="hint">Se acomodan por nombre de archivo. Si los nombras así: <code>1 - Este gato merece un Oscar.mp4</code>, el número decide su lugar y el resto se usa como texto.</div>
+      </div>
+      <input type="file" id="folderInput" webkitdirectory multiple hidden>
+      <input type="file" id="filesInput" accept="video/*" multiple hidden>
+      <div id="slots" style="margin-top:10px"></div>
+    </section>
+
+    <section>
+      <h2>3. Ajustes</h2>
+      <div class="row">
+        <div>
+          <label for="order">Orden de aparición</label>
+          <select id="order">
+            <option value="desc">Del #5 al #1 (el mejor al final)</option>
+            <option value="asc">Del #1 al #5</option>
+          </select>
+        </div>
+        <div>
+          <label for="fit">Encuadre del clip</label>
+          <select id="fit">
+            <option value="cover">Llenar (recorta orillas)</option>
+            <option value="contain">Completo (fondo difuminado)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="maxDur">Máx. segundos por clip (0 = completo)</label>
+          <input type="number" id="maxDur" min="0" step="0.5" value="0">
+        </div>
+        <div>
+          <label for="quality">Calidad</label>
+          <select id="quality">
+            <option value="25000000">Máxima (25 Mbps)</option>
+            <option value="16000000" selected>Alta (16 Mbps)</option>
+            <option value="8000000">Normal (8 Mbps)</option>
+          </select>
+        </div>
+      </div>
+      <div class="row">
+        <div>
+          <label for="fps">Cuadros por segundo</label>
+          <select id="fps">
+            <option value="30" selected>30 fps</option>
+            <option value="60">60 fps</option>
+          </select>
+        </div>
+        <div>
+          <label for="listen">Sonido mientras se crea</label>
+          <select id="listen">
+            <option value="1">Escuchar</option>
+            <option value="0">Silencio (igual se graba)</option>
+          </select>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="preview">
+    <canvas id="cv" width="1080" height="1920"></canvas>
+    <div class="actions">
+      <button id="btnPreview">▶ Vista previa</button>
+      <button id="btnRender" class="primary">🎬 Crear video</button>
+      <button id="btnStop" disabled>■ Detener</button>
+    </div>
+    <progress id="prog" value="0" max="1" hidden></progress>
+    <div id="status">Carga tus 5 clips para empezar.</div>
+    <div class="warn">Mientras se crea el video, deja esta pestaña visible (no la minimices): se graba en tiempo real, así que tarda lo mismo que dura el video.</div>
+    <div id="result"></div>
+  </div>
+</main>
+
+<div class="hidden-videos" id="vids"></div>
+
+<script>
+(() => {
+  const W = 1080, H = 1920;
+  // Layout (based on the reference: title on top, video in the middle, black bar under it)
+  const TITLE_TOP = 0, TITLE_H = 400;
+  const VID_Y = 400, VID_H = 1320;
+  const NUM_X = 18, NUM_Y0 = VID_Y + 200, NUM_STEP = 175;
+  const RANK_COLORS = ['#e8453c', '#f08a3c', '#f6d33c', '#d6d6d6', '#ffffff'];
+  const GREEN = '#5be04a', YELLOW = '#f6f03c';
+  const FONT = 'Montserrat, "Arial Black", Impact, sans-serif';
+
+  const cv = document.getElementById('cv');
+  const ctx = cv.getContext('2d');
+  const $ = id => document.getElementById(id);
+
+  // slots[i] holds rank i+1
+  const slots = Array.from({ length: 5 }, () => ({ file: null, url: null, name: '', video: null }));
+
+  // ---------- UI: slots ----------
+  function renderSlots() {
+    const box = $('slots');
+    box.innerHTML = '';
+    slots.forEach((s, i) => {
+      const row = document.createElement('div');
+      row.className = 'slot';
+      row.innerHTML = `
+        <div class="rank" style="color:${RANK_COLORS[i]}">${i + 1}.</div>
+        <div></div>
+        <div>
+          <input type="text" placeholder="Nombre del clip #${i + 1}" value="${escapeAttr(s.name)}">
+          <div class="fname">${s.file ? escapeHtml(s.file.name) : 'Sin clip — toca el cuadro para elegir'}</div>
+        </div>
+        <div class="btns">
+          <button title="Subir">▲</button>
+          <button title="Bajar">▼</button>
+          <button title="Quitar">✕</button>
+        </div>`;
+      const thumbHolder = row.children[1];
+      let thumb;
+      if (s.url) {
+        thumb = document.createElement('video');
+        thumb.src = s.url + '#t=0.5';
+        thumb.muted = true; thumb.preload = 'metadata'; thumb.playsInline = true;
+      } else {
+        thumb = document.createElement('div');
+      }
+      thumb.className = 'thumb';
+      thumb.title = 'Elegir clip';
+      thumb.onclick = () => pickSingle(i);
+      thumbHolder.appendChild(thumb);
+      const input = row.querySelector('input');
+      input.oninput = () => { s.name = input.value; drawIdle(); };
+      const [up, down, del] = row.querySelectorAll('.btns button');
+      up.disabled = i === 0; down.disabled = i === 4;
+      up.onclick = () => swap(i, i - 1);
+      down.onclick = () => swap(i, i + 1);
+      del.onclick = () => { setSlot(i, null); renderSlots(); drawIdle(); };
+      box.appendChild(row);
+    });
+    updateStatusIdle();
+  }
+  function swap(a, b) { [slots[a], slots[b]] = [slots[b], slots[a]]; renderSlots(); drawIdle(); }
+  function setSlot(i, file, name) {
+    const s = slots[i];
+    if (s.url) URL.revokeObjectURL(s.url);
+    if (s.video) s.video.remove();
+    s.file = file; s.url = file ? URL.createObjectURL(file) : null; s.video = null;
+    s.name = file ? (name ?? nameFromFile(file.name)) : '';
+  }
+  function nameFromFile(fn) {
+    return fn.replace(/\.[^.]+$/, '').replace(/^\s*#?\d+\s*[-_.)\]:]*\s*/, '').trim();
+  }
+  function rankFromFile(fn) { const m = fn.match(/^\s*#?([1-5])(?!\d)/); return m ? +m[1] : null; }
+  function escapeHtml(s) { return s.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+  const escapeAttr = escapeHtml;
+
+  function loadFiles(fileList) {
+    const files = [...fileList].filter(f => f.type.startsWith('video/') || /\.(mp4|mov|webm|m4v|mkv)$/i.test(f.name));
+    if (!files.length) { $('status').textContent = 'No encontré videos en lo que elegiste.'; return; }
+    files.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+    const taken = new Set();
+    const rest = [];
+    for (const f of files) {
+      const r = rankFromFile(f.name);
+      if (r && !taken.has(r)) { taken.add(r); setSlot(r - 1, f); } else rest.push(f);
+    }
+    for (const f of rest) {
+      const free = [0, 1, 2, 3, 4].find(i => !taken.has(i + 1) && !slots[i].file) ??
+                   [0, 1, 2, 3, 4].find(i => !taken.has(i + 1));
+      if (free === undefined) break;
+      taken.add(free + 1); setSlot(free, f);
+    }
+    if (files.length > 5) $('status').textContent = `Había ${files.length} videos; usé solo 5.`;
+    renderSlots(); drawIdle();
+  }
+  function pickSingle(i) {
+    const inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'video/*';
+    inp.onchange = () => { if (inp.files[0]) { setSlot(i, inp.files[0]); renderSlots(); drawIdle(); } };
+    inp.click();
+  }
+  $('pickFolder').onclick = () => $('folderInput').click();
+  $('pickFiles').onclick = () => $('filesInput').click();
+  $('folderInput').onchange = e => loadFiles(e.target.files);
+  $('filesInput').onchange = e => loadFiles(e.target.files);
+  const drop = $('drop');
+  drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+  drop.ondragleave = () => drop.classList.remove('over');
+  drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); loadFiles(e.dataTransfer.files); };
+  ['t1', 't2', 'order', 'fit'].forEach(id => $(id).addEventListener('input', drawIdle));
+
+  function updateStatusIdle() {
+    const n = slots.filter(s => s.file).length;
+    $('status').textContent = n === 5 ? 'Listo. Prueba la vista previa o crea el video.' : `Clips cargados: ${n} de 5.`;
+  }
+
+  // ---------- Text with *green* and _yellow_ markup ----------
+  function parseRich(str) {
+    const out = [];
+    const re = /\*([^*]+)\*|_([^_]+)_/g;
+    let last = 0, m;
+    while ((m = re.exec(str))) {
+      if (m.index > last) out.push({ t: str.slice(last, m.index), c: null });
+      out.push({ t: m[1] ?? m[2], c: m[1] != null ? GREEN : YELLOW });
+      last = re.lastIndex;
+    }
+    if (last < str.length) out.push({ t: str.slice(last), c: null });
+    return out;
+  }
+  function richWidth(parts) { return parts.reduce((w, p) => w + ctx.measureText(p.t).width, 0); }
+  function fitFont(parts, weight, maxSize, maxW) {
+    let size = maxSize;
+    do { ctx.font = `${weight} ${size}px ${FONT}`; if (richWidth(parts) <= maxW) break; size -= 2; } while (size > 18);
+    return size;
+  }
+  function drawRich(parts, x, y, base, strokeW, align) {
+    const total = richWidth(parts);
+    let cx = align === 'center' ? x - total / 2 : x;
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.lineJoin = 'round'; ctx.miterLimit = 2;
+    for (const p of parts) {
+      ctx.lineWidth = strokeW; ctx.strokeStyle = '#000';
+      ctx.strokeText(p.t, cx, y);
+      ctx.fillStyle = p.c || base;
+      ctx.fillText(p.t, cx, y);
+      cx += ctx.measureText(p.t).width;
+    }
+  }
+
+  // ---------- Drawing ----------
+  function drawTitle() {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, TITLE_TOP, W, TITLE_H);
+    const lines = [$('t1').value, $('t2').value].filter(l => l.trim());
+    const parts = lines.map(parseRich);
+    // one font size for both lines, so they look like a block
+    let size = 128;
+    for (const p of parts) size = Math.min(size, fitFont(p, 900, 128, W - 90));
+    ctx.font = `900 ${size}px ${FONT}`;
+    const lh = size * 1.08;
+    const cy = TITLE_TOP + TITLE_H / 2 + 10;
+    const y0 = cy - (lh * (parts.length - 1)) / 2;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.6)'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 6;
+    parts.forEach((p, i) => drawRich(p, W / 2, y0 + i * lh, '#fff', size * 0.14, 'center'));
+    ctx.restore();
+  }
+
+  function drawVideoFrame(v) {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, VID_Y, W, VID_H); ctx.clip();
+    ctx.fillStyle = '#000'; ctx.fillRect(0, VID_Y, W, VID_H);
+    if (v && v.videoWidth) {
+      const vw = v.videoWidth, vh = v.videoHeight;
+      const cover = Math.max(W / vw, VID_H / vh), contain = Math.min(W / vw, VID_H / vh);
+      if ($('fit').value === 'contain') {
+        ctx.filter = 'blur(40px) brightness(0.6)';
+        ctx.drawImage(v, (W - vw * cover) / 2 - 40, VID_Y + (VID_H - vh * cover) / 2 - 40, vw * cover + 80, vh * cover + 80);
+        ctx.filter = 'none';
+        ctx.drawImage(v, (W - vw * contain) / 2, VID_Y + (VID_H - vh * contain) / 2, vw * contain, vh * contain);
+      } else {
+        ctx.drawImage(v, (W - vw * cover) / 2, VID_Y + (VID_H - vh * cover) / 2, vw * cover, vh * cover);
+      }
+    }
+    ctx.restore();
+  }
+
+  // revealed: Set of rank indexes whose label shows; active: index currently playing; t: secs since active started
+  function drawOverlay(revealed, active, t) {
+    for (let i = 0; i < 5; i++) {
+      const y = NUM_Y0 + i * NUM_STEP;
+      ctx.font = `900 120px ${FONT}`;
+      ctx.lineJoin = 'round';
+      ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+      const num = `${i + 1}.`;
+      ctx.lineWidth = 16; ctx.strokeStyle = '#000';
+      ctx.strokeText(num, NUM_X, y);
+      ctx.fillStyle = RANK_COLORS[i];
+      ctx.fillText(num, NUM_X, y);
+      const numW = ctx.measureText(num).width;
+
+      if (!revealed.has(i)) continue;
+      const label = (slots[i].name || '').trim();
+      if (!label) continue;
+      const parts = parseRich(label);
+      const lx = NUM_X + numW + 14, maxW = W - lx - 24;
+      const size = fitFont(parts, 800, 60, maxW);
+      ctx.font = `800 ${size}px ${FONT}`;
+      ctx.save();
+      if (i === active && t < 0.35) {
+        // pop-in
+        const k = t / 0.35;
+        const s = 0.6 + 0.4 * easeOutBack(k);
+        ctx.globalAlpha = Math.min(1, k * 2);
+        ctx.translate(lx, y); ctx.scale(s, s); ctx.translate(-lx, -y);
+      }
+      drawRich(parts, lx, y + 4, '#fff', Math.max(8, size * 0.2), 'left');
+      ctx.restore();
+    }
+  }
+  function easeOutBack(x) { const c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(x - 1, 3) + c1 * Math.pow(x - 1, 2); }
+
+  function drawFrame(video, revealed, active, t) {
+    ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
+    drawVideoFrame(video);
+    drawTitle();
+    drawOverlay(revealed, active, t);
+  }
+
+  let lastIdleVideo = null;
+  function drawIdle() {
+    if (running) return;
+    const first = slots.find(s => s.file);
+    if (first && !first.preview) {
+      const v = document.createElement('video');
+      v.src = first.url; v.muted = true; v.playsInline = true; v.preload = 'auto';
+      v.addEventListener('loadeddata', () => { v.currentTime = Math.min(1, (v.duration || 2) / 2); });
+      v.addEventListener('seeked', () => drawIdle());
+      first.preview = v;
+    }
+    lastIdleVideo = first ? first.preview : null;
+    const all = new Set([0, 1, 2, 3, 4]);
+    drawFrame(lastIdleVideo, all, -1, 99);
+  }
+
+  // ---------- Playback / recording ----------
+  let running = false, stopRequested = false, audioCtx = null, audioDest = null, monitorGain = null;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      audioCtx = new AudioContext();
+      audioDest = audioCtx.createMediaStreamDestination();
+      monitorGain = audioCtx.createGain();
+      monitorGain.connect(audioCtx.destination);
+    }
+    monitorGain.gain.value = $('listen').value === '1' ? 1 : 0;
+    return audioCtx.resume();
+  }
+
+  function getVideo(s) {
+    if (s.video) return s.video;
+    const v = document.createElement('video');
+    v.src = s.url; v.preload = 'auto'; v.playsInline = true; v.crossOrigin = 'anonymous';
+    $('vids').appendChild(v);
+    const src = audioCtx.createMediaElementSource(v);
+    src.connect(audioDest); src.connect(monitorGain);
+    s.video = v;
+    return v;
+  }
+  function waitEvent(el, ev) { return new Promise(r => el.addEventListener(ev, r, { once: true })); }
+  async function ready(v) {
+    if (v.readyState < 2) await waitEvent(v, 'loadeddata');
+    if (v.currentTime !== 0) { v.currentTime = 0; await waitEvent(v, 'seeked'); }
+  }
+
+  function pickMime() {
+    const opts = [
+      'video/mp4;codecs=avc1.640028,mp4a.40.2',
+      'video/mp4;codecs=avc1,mp4a',
+      'video/webm;codecs=vp9,opus',
+      'video/webm;codecs=vp8,opus',
+      'video/webm',
+    ];
+    return opts.find(m => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || '';
+  }
+
+  async function run(record) {
+    const missing = slots.map((s, i) => s.file ? null : i + 1).filter(Boolean);
+    if (missing.length) { $('status').textContent = `Faltan clips en: #${missing.join(', #')}`; return; }
+    running = true; stopRequested = false;
+    $('btnPreview').disabled = $('btnRender').disabled = true; $('btnStop').disabled = false;
+    $('result').innerHTML = '';
+    await ensureAudio();
+
+    const order = $('order').value === 'desc' ? [4, 3, 2, 1, 0] : [0, 1, 2, 3, 4];
+    const maxDur = parseFloat($('maxDur').value) || 0;
+    const videos = slots.map(getVideo);
+    $('status').textContent = 'Preparando clips…';
+    for (const v of videos) await ready(v);
+
+    const durs = order.map(i => { const d = videos[i].duration || 0; return maxDur > 0 ? Math.min(d, maxDur) : d; });
+    const total = durs.reduce((a, b) => a + b, 0);
+    const prog = $('prog'); prog.hidden = false; prog.max = total; prog.value = 0;
+
+    let recorder = null, chunks = [], mime = '';
+    const fps = +$('fps').value;
+    if (record) {
+      mime = pickMime();
+      const stream = new MediaStream([
+        ...cv.captureStream(fps).getVideoTracks(),
+        ...audioDest.stream.getAudioTracks(),
+      ]);
+      recorder = new MediaRecorder(stream, {
+        mimeType: mime || undefined,
+        videoBitsPerSecond: +$('quality').value,
+        audioBitsPerSecond: 192000,
+      });
+      recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    }
+
+    const revealed = new Set();
+    let current = null, active = -1, startedAt = 0, done = 0;
+    let raf;
+    const loop = () => {
+      const t = (performance.now() - startedAt) / 1000;
+      drawFrame(current, revealed, active, t);
+      if (current) prog.value = done + Math.min(current.currentTime, maxDur || Infinity);
+      raf = requestAnimationFrame(loop);
+    };
+
+    // First frame before recording so the video never starts black
+    current = videos[order[0]];
+    drawFrame(current, revealed, -1, 99);
+    loop();
+    if (recorder) recorder.start(1000);
+
+    for (let k = 0; k < order.length && !stopRequested; k++) {
+      const i = order[k];
+      const v = videos[i];
+      await ready(v);
+      current = v; active = i; revealed.add(i); startedAt = performance.now();
+      $('status').textContent = `${record ? 'Grabando' : 'Vista previa'}: clip #${i + 1} (${k + 1} de 5)`;
+      await v.play();
+      await new Promise(res => {
+        const check = () => {
+          if (stopRequested || v.ended || (maxDur > 0 && v.currentTime >= maxDur)) { v.removeEventListener('timeupdate', check); v.removeEventListener('ended', check); res(); }
+        };
+        v.addEventListener('timeupdate', check);
+        v.addEventListener('ended', check);
+        const iv = setInterval(() => { check(); if (stopRequested || v.ended || v.paused) clearInterval(iv); }, 30);
+      });
+      v.pause();
+      done += durs[k];
+      // reset for next run (keep its last frame on screen until next clip starts)
+    }
+
+    // hold the final, fully revealed frame for a moment
+    active = -1;
+    if (!stopRequested) await new Promise(r => setTimeout(r, 700));
+
+    if (recorder) {
+      const stopped = waitEvent(recorder, 'stop');
+      recorder.stop();
+      await stopped;
+    }
+    cancelAnimationFrame(raf);
+    for (const v of videos) { v.pause(); }
+    prog.hidden = true;
+    running = false;
+    $('btnPreview').disabled = $('btnRender').disabled = false; $('btnStop').disabled = true;
+
+    if (recorder && !stopRequested) {
+      const type = (mime || 'video/webm').split(';')[0];
+      const ext = type.includes('mp4') ? 'mp4' : 'webm';
+      const blob = new Blob(chunks, { type });
+      const url = URL.createObjectURL(blob);
+      const base = [$('t1').value, $('t2').value].join(' ').replace(/[*_]/g, '').replace(/[^\p{L}\p{N} ]+/gu, '').trim().replace(/\s+/g, '-').toLowerCase() || 'ranking';
+      const mb = (blob.size / 1048576).toFixed(1);
+      $('result').innerHTML = `<a href="${url}" download="${base}.${ext}">⬇ Descargar video (${ext.toUpperCase()}, ${mb} MB)</a>` +
+        `<div class="hint">${ext === 'webm' ? 'Este navegador grabó en WebM. YouTube y Facebook lo aceptan; si prefieres MP4, usa Chrome o Edge actualizados.' : 'Listo para subir a YouTube Shorts y Facebook.'}</div>`;
+      $('status').textContent = '¡Video creado!';
+    } else {
+      $('status').textContent = stopRequested ? 'Detenido.' : 'Vista previa terminada.';
+    }
+    drawIdle();
+  }
+
+  $('btnPreview').onclick = () => run(false);
+  $('btnRender').onclick = () => run(true);
+  $('btnStop').onclick = () => { stopRequested = true; };
+  $('listen').onchange = () => { if (monitorGain) monitorGain.gain.value = $('listen').value === '1' ? 1 : 0; };
+
+  renderSlots();
+  (document.fonts ? document.fonts.load(`900 100px Montserrat`).catch(() => {}) : Promise.resolve()).then(drawIdle);
+  drawIdle();
+})();
+</script>
+</body>
+</html>
