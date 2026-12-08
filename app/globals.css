@@ -738,3 +738,15 @@ body,.app-shell,.app-body{min-width:0;max-width:100%}
 .vendedor-logo-row button{border:1px solid var(--line);background:var(--surface);color:var(--danger);border-radius:999px;padding:8px 14px;font-weight:700}
 .vendedor-delete{border:1px solid color-mix(in srgb,var(--danger) 35%,transparent);background:transparent;color:var(--danger);border-radius:999px;padding:12px 18px;font-weight:800}
 .vendedor-delete:disabled{opacity:.5}
+
+/* Fotos para WhatsApp */
+.wa-origen{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 8px}
+.wa-origen button{flex:1;min-width:120px;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);font-weight:800;font-size:15px;cursor:pointer}
+.wa-origen button.active{background:var(--ink);color:var(--canvas);border-color:var(--ink)}
+.wa-origen button:disabled{opacity:.6;cursor:default}
+.wa-marca img{width:30px;height:30px;border-radius:50%;object-fit:cover}
+.wa-origen-label{font-size:12px;font-weight:800;color:var(--muted);margin:12px 0 4px;text-transform:uppercase;letter-spacing:.06em}
+.wa-origen-hint{color:var(--muted);font-size:14px;margin:0 0 12px}
+.wa-fotos-panel{margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);transition:opacity .2s}
+.wa-fotos-panel select,.wa-fotos-panel input[type=search]{padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--canvas);color:var(--ink);font:inherit;font-size:15px}
+.wa-fotos-panel .wa-opts-one{grid-template-columns:1fr!important}

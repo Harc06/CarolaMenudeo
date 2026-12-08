@@ -12,6 +12,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
  *   list              -> fotos de todos los colores de un modelo
  *   delete            -> quita una foto (imagen_id)
  *   replace           -> cambia una foto (imagen_id + una nueva)
+ *   whatsapp          -> modelos con existencia y fotos para "Fotos para WhatsApp"
+ *                        (origen=mayoreo: inventario de mayoreo, sólo lectura; origen=menudeo: inventario de Menudeo)
  */
 export const dynamic = 'force-dynamic';
 
@@ -59,6 +61,95 @@ async function imagenDeModeloColor(w: SupabaseClient, imagenId: number, modelo: 
   return { ...img, variante: vari };
 }
 
+/* ---------- Datos para "Fotos para WhatsApp" (misma forma que el admin de mayoreo) ---------- */
+type Imagen = { variante_id: number; url: string; orden: number | null };
+type VarianteWa = { id: number; color: string; existencia: number; precio_venta: number; proveedor_id: number | null; activo: boolean; imagenes: { url: string; orden: number | null }[] };
+type ProductoWa = { id: number; modelo: string; categoria: string | null; variantes: VarianteWa[] };
+type InventarioMenudeo = { id: number; modelo: string; color: string; categoria: string | null; precio_venta: number | null; talla_3: number; talla_4: number; talla_5: number; talla_6: number };
+
+/** Lee todas las filas (PostgREST corta en 1000). */
+async function todas<T>(q: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const out: T[] = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await q(from, from + 999);
+    if (error) throw new Error(error.message);
+    out.push(...(data || []));
+    if (!data || data.length < 1000) return out;
+  }
+}
+
+async function fotosMayoreo(w: SupabaseClient) {
+  const [modelos, variantes, imagenes] = await Promise.all([
+    todas<{ id: number; modelo: string; categoria: string | null; activo: boolean }>((a, b) => w.from('modelos').select('id,modelo,categoria,activo').range(a, b)),
+    todas<{ id: number; modelo_id: number; color: string; activo: boolean; precio_venta: number | null; proveedor_id: number | null }>((a, b) => w.from('variantes').select('id,modelo_id,color,activo,precio_venta,proveedor_id').range(a, b)),
+    todas<Imagen>((a, b) => w.from('imagenes').select('variante_id,url,orden').order('orden', { ascending: true }).range(a, b)),
+  ]);
+  const imgs = new Map<number, { url: string; orden: number | null }[]>();
+  for (const i of imagenes) { if (!imgs.has(i.variante_id)) imgs.set(i.variante_id, []); imgs.get(i.variante_id)!.push({ url: i.url, orden: i.orden }); }
+  return { modelos, variantes, imgs };
+}
+
+/** Todo lo que hay en mayoreo (modelos activos, colores activos con existencia). Sólo lectura. */
+async function productosMayoreo(w: SupabaseClient): Promise<ProductoWa[]> {
+  const [{ modelos, variantes, imgs }, inventario] = await Promise.all([
+    fotosMayoreo(w),
+    todas<{ variante_id: number; existencia: number }>((a, b) => w.from('inventario_mayoreo').select('variante_id,existencia').range(a, b)),
+  ]);
+  const stock = new Map(inventario.map(i => [Number(i.variante_id), Number(i.existencia || 0)]));
+  return modelos.filter(m => m.activo !== false).map(m => ({
+    id: m.id, modelo: m.modelo, categoria: m.categoria || null,
+    variantes: variantes.filter(v => v.modelo_id === m.id && v.activo !== false && (stock.get(v.id) || 0) > 0).map(v => ({
+      id: v.id, color: v.color, existencia: stock.get(v.id) || 0, precio_venta: Number(v.precio_venta || 0),
+      proveedor_id: v.proveedor_id ?? null, activo: true, imagenes: imgs.get(v.id) || [],
+    })),
+  })).filter(p => p.variantes.length);
+}
+
+/** Sólo lo que hay en el inventario de Menudeo, con las fotos del catálogo y el precio de oferta si aplica. */
+async function productosMenudeo(w: SupabaseClient, menudeo: SupabaseClient, inventario: InventarioMenudeo[]): Promise<ProductoWa[]> {
+  const [{ modelos, variantes, imgs }, ofertas] = await Promise.all([
+    fotosMayoreo(w),
+    menudeo.from('menudeo_ofertas').select('modelo_key,precio_oferta'),
+  ]);
+  const oferta = new Map(((ofertas.data || []) as { modelo_key: string; precio_oferta: number }[]).map(o => [o.modelo_key, Number(o.precio_oferta)]));
+  const n2 = (s: string) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase();
+  const sinCharol = (s: string) => n2(s).replace(/\bcharol\b/g, '').replace(/\s+/g, ' ').trim();
+  const modeloId = new Map(modelos.map(m => [n2(m.modelo), m.id]));
+  // Fotos de un modelo/color de Menudeo (mismo criterio que el catálogo público)
+  const fotosDe = (modelo: string, color: string) => {
+    const mid = modeloId.get(n2(modelo));
+    if (mid == null) return [];
+    const vs = variantes.filter(v => v.modelo_id === mid);
+    const v = vs.find(x => n2(x.color) === n2(color) && imgs.get(x.id)?.length)
+      || vs.find(x => sinCharol(x.color) === sinCharol(color) && imgs.get(x.id)?.length)
+      || vs.find(x => n2(x.color).startsWith(n2(color).split(' ')[0] + ' ') && imgs.get(x.id)?.length);
+    return v ? imgs.get(v.id) || [] : [];
+  };
+  const grupos = new Map<string, InventarioMenudeo[]>();
+  for (const r of inventario) {
+    const pares = Number(r.talla_3 || 0) + Number(r.talla_4 || 0) + Number(r.talla_5 || 0) + Number(r.talla_6 || 0);
+    if (pares <= 0 || !(Number(r.precio_venta) > 0)) continue;
+    const k = n2(r.modelo);
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k)!.push(r);
+  }
+  return [...grupos.entries()].map(([k, rows]) => {
+    const o = oferta.get(k);
+    return {
+      id: Math.max(...rows.map(r => Number(r.id))), modelo: rows[0].modelo.trim(), categoria: rows.find(r => r.categoria)?.categoria || null,
+      variantes: rows.map(r => {
+        const precio = Number(r.precio_venta || 0);
+        return {
+          id: Number(r.id), color: r.color, activo: true, proveedor_id: null,
+          existencia: Number(r.talla_3 || 0) + Number(r.talla_4 || 0) + Number(r.talla_5 || 0) + Number(r.talla_6 || 0),
+          precio_venta: o && o < precio ? o : precio,
+          imagenes: fotosDe(r.modelo, r.color),
+        };
+      }),
+    };
+  });
+}
+
 export async function POST(req: Request) {
   try {
     if (!MENUDEO_URL || !MENUDEO_KEY) return fail('Configuración de Menudeo incompleta.', 503);
@@ -78,13 +169,13 @@ export async function POST(req: Request) {
     const files = form.getAll('fotos').filter((f): f is File => f instanceof File && f.size > 0);
 
     if (!token) return fail('Inicia sesión para continuar.', 401);
-    if (!modelo && action !== 'thumbs') return fail('Falta el modelo.', 400);
-    if (!['upload', 'list', 'delete', 'replace', 'thumbs'].includes(action)) return fail('Acción no válida.', 400);
-    if (!['list', 'thumbs'].includes(action) && !color) return fail('Falta el color.', 400);
+    if (!modelo && !['thumbs', 'whatsapp'].includes(action)) return fail('Falta el modelo.', 400);
+    if (!['upload', 'list', 'delete', 'replace', 'thumbs', 'whatsapp'].includes(action)) return fail('Acción no válida.', 400);
+    if (!['list', 'thumbs', 'whatsapp'].includes(action) && !color) return fail('Falta el color.', 400);
 
     // Validar la sesión PIN de Menudeo (la RPC falla si el token caducó)
     const menudeo = createClient(MENUDEO_URL, MENUDEO_KEY, { auth: { persistSession: false } });
-    const { error: authError } = await menudeo.rpc('menudeo_pin_list_models', { p_token: token });
+    const { data: inventarioMenudeo, error: authError } = await menudeo.rpc('menudeo_pin_list_models', { p_token: token });
     if (authError) return fail('La sesión caducó. Vuelve a ingresar tu PIN.', 401);
 
     const w = createClient(MAYOREO_URL, serviceKey, { auth: { persistSession: false } });
@@ -92,6 +183,15 @@ export async function POST(req: Request) {
     for (const f of files) {
       if (!f.type.startsWith('image/')) return fail('Solo se aceptan imágenes.', 400);
       if (f.size > MAX_BYTES) return fail('Cada foto debe pesar máximo 5 MB.', 400);
+    }
+
+    /* ---------- FOTOS PARA WHATSAPP ---------- */
+    if (action === 'whatsapp') {
+      const origen = String(form.get('origen') || 'menudeo');
+      const productos = origen === 'mayoreo'
+        ? await productosMayoreo(w)
+        : await productosMenudeo(w, menudeo, (inventarioMenudeo || []) as InventarioMenudeo[]);
+      return NextResponse.json({ productos });
     }
 
     /* ---------- MINIATURAS (primera foto de cada modelo) ---------- */

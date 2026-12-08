@@ -7,3 +7,7 @@ NODE_VERSION = "22"
 
 [[plugins]]
 package = "@netlify/plugin-nextjs"
+
+# Miniaturas de las fotos (bucket Productos de mayoreo) para "Fotos WhatsApp"
+[images]
+remote_images = ["https://gfkjdpuhbxfwajbkzfap\\.supabase\\.co/storage/v1/object/public/.*"]

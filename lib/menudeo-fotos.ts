@@ -71,3 +71,13 @@ export async function listarMiniaturasMenudeo(token: string): Promise<Record<str
   const data = await postFotos(fd);
   return (data.thumbs as Record<string, string>) || {};
 }
+
+/** Modelos con existencia y fotos para "Fotos para WhatsApp" (inventario de Menudeo o de mayoreo). */
+export async function productosWhatsapp(token: string, origen: 'menudeo' | 'mayoreo'): Promise<unknown[]> {
+  const fd = new FormData();
+  fd.append('action', 'whatsapp');
+  fd.append('token', token);
+  fd.append('origen', origen);
+  const data = await postFotos(fd);
+  return (data.productos as unknown[]) || [];
+}
