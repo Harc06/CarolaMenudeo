@@ -5,3 +5,7 @@ out/
 .env.local
 .env.*.local
 *.tsbuildinfo
+
+# Generados localmente (next dev / npm install)
+AGENTS.md
+package-lock.json
