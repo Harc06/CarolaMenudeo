@@ -64,7 +64,7 @@ async function imagenDeModeloColor(w: SupabaseClient, imagenId: number, modelo: 
 /* ---------- Datos para "Fotos para WhatsApp" (misma forma que el admin de mayoreo) ---------- */
 type Imagen = { variante_id: number; url: string; orden: number | null };
 type VarianteWa = { id: number; color: string; existencia: number; precio_venta: number; proveedor_id: number | null; activo: boolean; imagenes: { url: string; orden: number | null }[] };
-type ProductoWa = { id: number; modelo: string; categoria: string | null; variantes: VarianteWa[] };
+type ProductoWa = { id: number; modelo: string; categoria: string | null; oferta?: { antes: number; ahora: number } | null; variantes: VarianteWa[] };
 type InventarioMenudeo = { id: number; modelo: string; color: string; categoria: string | null; precio_venta: number | null; talla_3: number; talla_4: number; talla_5: number; talla_6: number };
 
 /** Lee todas las filas (PostgREST corta en 1000). */
@@ -135,8 +135,11 @@ async function productosMenudeo(w: SupabaseClient, menudeo: SupabaseClient, inve
   }
   return [...grupos.entries()].map(([k, rows]) => {
     const o = oferta.get(k);
+    const normal = Math.min(...rows.map(r => Number(r.precio_venta || 0)).filter(n => n > 0));
     return {
       id: Math.max(...rows.map(r => Number(r.id))), modelo: rows[0].modelo.trim(), categoria: rows.find(r => r.categoria)?.categoria || null,
+      // Modelo marcado en oferta: la imagen lleva su etiqueta de OFERTA
+      oferta: o && o < normal ? { antes: normal, ahora: o } : null,
       variantes: rows.map(r => {
         const precio = Number(r.precio_venta || 0);
         return {

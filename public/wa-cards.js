@@ -120,7 +120,7 @@ window.carolaWaMount=function(){
       const withImg=vs.filter(v=>firstImg(v));
       const prices=vs.map(v=>Number(v.precio_venta||0)).filter(n=>n>0);
       const provs=[...new Set(vs.map(v=>Number(v.proveedor_id)).filter(Boolean))];
-      return {id:Number(p.id),modelo:String(p.modelo),categoria:p.categoria||"",variants:vs,provs,provNames:provs.map(supplierName).filter(Boolean),photo:firstImg(withImg[0]||{}),
+      return {id:Number(p.id),modelo:String(p.modelo),categoria:p.categoria||"",oferta:p.oferta&&p.oferta.ahora>0?p.oferta:null,variants:vs,provs,provNames:provs.map(supplierName).filter(Boolean),photo:firstImg(withImg[0]||{}),
         colors:vs.map(v=>({name:colorName(v.color),img:firstImg(v),tallas:Array.isArray(v.tallas)?v.tallas:[]})),stock:vs.reduce((s,v)=>s+stockOf(v),0),price:prices.length?Math.min(...prices):0};
     }).filter(m=>m.variants.length&&m.photo).sort((a,b)=>b.id-a.id);
   }
@@ -224,6 +224,28 @@ window.carolaWaMount=function(){
     rr(ctx,x,y,w,h,h/2);ctx.fillStyle=C.accent;ctx.fill();
     ctx.fillStyle="#fff";ctx.textBaseline="middle";spaced(ctx,text,x+w/2,y+h/2+1,2,"center");ctx.textBaseline="alphabetic";
   }
+  // Sello llamativo de OFERTA (estrella roja girada) para modelos marcados en oferta.
+  function sello(ctx,m,cx,cy,r,showPrice){
+    if(!m.oferta)return;
+    ctx.save();ctx.translate(cx,cy);ctx.rotate(-.18);
+    ctx.shadowColor="rgba(120,0,30,.35)";ctx.shadowBlur=r*.25;ctx.shadowOffsetY=r*.08;
+    ctx.beginPath();const P=16;
+    for(let i=0;i<P*2;i++){const a=Math.PI*i/P,rad=i%2?r*.84:r;ctx.lineTo(Math.cos(a)*rad,Math.sin(a)*rad)}
+    ctx.closePath();ctx.fillStyle="#e3163f";ctx.fill();ctx.shadowColor="transparent";
+    ctx.lineWidth=Math.max(2,r*.04);ctx.strokeStyle="#ffd84d";ctx.beginPath();ctx.arc(0,0,r*.72,0,Math.PI*2);ctx.stroke();
+    ctx.fillStyle="#fff";ctx.textAlign="center";ctx.textBaseline="middle";
+    const pct=Math.round((1-m.oferta.ahora/m.oferta.antes)*100);
+    if(showPrice){
+      ctx.font="900 "+Math.round(r*.25)+"px "+SANS;ctx.fillText("OFERTA",0,-r*.3);
+      ctx.fillStyle="#ffd84d";ctx.font="900 "+Math.round(r*.36)+"px "+SANS;ctx.fillText(money(m.oferta.ahora),0,r*.06);
+      ctx.fillStyle="#fff";ctx.font="700 "+Math.round(r*.17)+"px "+SANS;const t="antes "+money(m.oferta.antes);ctx.fillText(t,0,r*.38);
+      const tw=ctx.measureText(t).width;ctx.fillRect(-tw/2,r*.38,tw,Math.max(2,r*.022));
+    }else{
+      ctx.font="900 "+Math.round(r*.28)+"px "+SANS;ctx.fillText("OFERTA",0,pct>=5?-r*.13:0);
+      if(pct>=5){ctx.fillStyle="#ffd84d";ctx.font="900 "+Math.round(r*.3)+"px "+SANS;ctx.fillText("-"+pct+"%",0,r*.24)}
+    }
+    ctx.restore();ctx.textAlign="left";ctx.textBaseline="alphabetic";
+  }
   function fitFont(ctx,text,weight,size,family,maxW){
     let s=size;do{ctx.font=weight+" "+s+"px "+family;s-=2}while(ctx.measureText(text).width>maxW&&s>20);return s+2;
   }
@@ -319,6 +341,7 @@ window.carolaWaMount=function(){
       const photoTop=250,photoBottom=colorsTop-175;
       photoBox(ctx,main,70,photoTop,940,photoBottom-photoTop,44);
       chip(ctx,tag,110,photoTop+40,30);
+      sello(ctx,m,W-70-120,photoTop+130,118,opt.price);
       ctx.fillStyle=C.text;ctx.textAlign="center";
       fitFont(ctx,"Modelo "+m.modelo,"400",96,SERIF,900);ctx.fillText("Modelo "+m.modelo,W/2,colorsTop-80);
       ctx.fillStyle=C.muted;ctx.font="600 32px "+SANS;spaced(ctx,(m.categoria?m.categoria.toUpperCase()+" · ":"")+nColors,W/2,colorsTop-30,5,"center");
@@ -332,6 +355,7 @@ window.carolaWaMount=function(){
     }else{
       photoBox(ctx,main,48,48,500,984,34);
       chip(ctx,tag,76,76,22);
+      sello(ctx,m,548-96,48+104,92,opt.price);
       const x=584,cw=W-x-44;
       await header(ctx,W,56,58,"left",x);
       ctx.fillStyle=C.muted;ctx.font="700 18px "+SANS;spaced(ctx,tx("MAYOREO · LEÓN, GTO."),x,148,4,"left");
@@ -368,6 +392,7 @@ window.carolaWaMount=function(){
       const ip=big?14:10;
       const pw=Math.min(th-ip*2,tw*(big?.4:.42)),ph=th-ip*2;
       photoBox(ctx,await loadImg(m.photo),x+ip,y+ip,pw,ph,big?22:16);
+      {const r=Math.max(34,Math.min(pw,ph)*.2);sello(ctx,m,x+ip+pw-r*.78,y+ip+r*.82,r,false)}
       const rx=x+ip+pw+(big?26:14),rw=x+tw-rx-(big?20:12);
       const nameSize=big?(est?54:44):30,metaSize=big?(est?24:20):15;
       ctx.fillStyle=C.text;ctx.textAlign="left";fitFont(ctx,"Modelo "+m.modelo,"400",nameSize,SERIF,rw);ctx.fillText("Modelo "+m.modelo,rx,y+ip+nameSize*.95);
