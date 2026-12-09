@@ -31,10 +31,26 @@ window.carolaWaMount=function(){
     "CALZADO DE MAYOREO · LEÓN, GTO.":"CALZADO · LEÓN, GTO.",
     "MAYOREO · LEÓN, GTO.":"MENUDEO · LEÓN, GTO."
   };
-  const tx=t=>isMenudeo()&&Object.prototype.hasOwnProperty.call(TXM,t)?TXM[t]:t;
+  // Con el logo de Araly no se manda a calzadocarola.com: se invita a pedir por WhatsApp.
+  const SIN_LINK_M={"Desde 6 pares · calzadocarola.com":"Pide por WhatsApp","por color · calzadocarola.com":"Pide por WhatsApp"};
+  const SIN_LINK_W={"Desde 6 pares · calzadocarola.com":"Desde 6 pares · Pide por WhatsApp","por color · calzadocarola.com":"por color · Pide por WhatsApp"};
+  const has=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const tx=t=>{
+    if(window.carolaWaLogo==="araly"&&t.includes("calzadocarola.com")){
+      const o=isMenudeo()?SIN_LINK_M:SIN_LINK_W;
+      return has(o,t)?o[t]:"Pide por WhatsApp";
+    }
+    return isMenudeo()&&has(TXM,t)?TXM[t]:t;
+  };
 
   const SITE="https://calzadocarola.com";
-  const C={bg:"#f7f1ea",card:"#ffffff",text:"#2b2622",muted:"#8a7f78",accent:"#c96442",pink:"#f2c9da",line:"#e8ddd3"};
+  // Colores: Carola (crema y terracota) o Araly (rosadito).
+  const PALETA={
+    carola:{bg:"#f7f1ea",card:"#ffffff",text:"#2b2622",muted:"#8a7f78",accent:"#c96442",pink:"#f2c9da",line:"#e8ddd3"},
+    araly:{bg:"#f9e4ec",card:"#fff8fb",text:"#3b2430",muted:"#a07d8c",accent:"#cf5f8c",pink:"#f7cddd",line:"#f1d3df"}
+  };
+  const pal=()=>PALETA[window.carolaWaLogo==="araly"?"araly":"carola"];
+  const C={};["bg","card","text","muted","accent","pink","line"].forEach(k=>Object.defineProperty(C,k,{get:()=>pal()[k]}));
   const SERIF='Georgia,"Times New Roman",serif';
   const SANS='-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif';
   const SIZES={estado:[1080,1920],cuadrada:[1080,1080]};
@@ -1107,6 +1123,13 @@ window.carolaWaMount=function(){
 
   /* ---------- Compartir ---------- */
   function caption(item){
+    if(isAraly()){
+      const pide=isMenudeo()?"Compra desde un par. ¡Pídelo por WhatsApp!":"Desde 6 pares por color. ¡Pídelo por WhatsApp!";
+      if(item.video)return item.models.length===1?"Modelo "+item.models[0].modelo+" en Calzado Araly. "+pide:"Lo nuevo en Calzado Araly. "+pide;
+      if(item.collage)return item.title+" en Calzado Araly. "+pide;
+      const m=item.model;
+      return "Modelo "+m.modelo+" · "+(m.colors.length===1?"1 color":m.colors.length+" colores")+" disponibles. "+pide;
+    }
     if(isMenudeo()){
       const L=SITE+"/menudeo/";
       if(item.video)return item.models.length===1?"Modelo "+item.models[0].modelo+" en Calzado "+BRAND()+". Compra desde un par: "+L:"Lo nuevo en Calzado "+BRAND()+". Mira todos los modelos y colores: "+L;
@@ -1124,7 +1147,7 @@ window.carolaWaMount=function(){
   async function share(items){
     const files=items.map(i=>new File([i.blob],i.name,{type:i.blob.type||"image/jpeg"}));
     if(navigator.canShare&&navigator.canShare({files})){
-      try{await navigator.share({files,text:items.length===1?caption(items[0]):"Calzado "+BRAND()+" · "+SITE+(isMenudeo()?"/menudeo/":"/")});return}
+      try{await navigator.share({files,text:items.length===1?caption(items[0]):isAraly()?"Calzado Araly · Pide por WhatsApp":"Calzado Carola · "+SITE+(isMenudeo()?"/menudeo/":"/")});return}
       catch(e){if(e&&e.name==="AbortError")return}
     }
     items.forEach((i,k)=>setTimeout(()=>download(i),k*350));
