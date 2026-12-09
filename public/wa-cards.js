@@ -170,9 +170,16 @@ window.carolaWaMount=function(){
   let logoP=null;
   let logoSrc="";
   function logo(){
-    const src=isAraly()?"/assets/araly-logo-wa.png":"/assets/carola-logo-pink.webp";
+    const src=isAraly()?"/assets/araly-logo-wa.svg?v=2":"/assets/carola-logo-pink.webp";
     if(src!==logoSrc){logoSrc=src;logoP=null}
     return logoP||(logoP=new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src}));
+  }
+
+  // En video las escenas están pensadas para un logo cuadrado: el horizontal se centra en una caja de 2.3:1.
+  function videoLogo(img){
+    if(!img)return img;const ar=img.width/img.height;if(ar<=2.3)return img;
+    const W=1200,H=Math.round(W/2.3),cv=document.createElement("canvas");cv.width=W;cv.height=H;
+    const h=W/ar;cv.getContext("2d").drawImage(img,0,(H-h)/2,W,h);return cv;
   }
 
   /* ---------- Dibujo ---------- */
@@ -214,7 +221,12 @@ window.carolaWaMount=function(){
   function money(n){return "$"+Math.round(n).toLocaleString("es-MX")}
   async function header(ctx,W,y,logoH,align,x){
     const lg=await logo();
-    if(lg){const w=lg.width*(logoH/lg.height);ctx.drawImage(lg,align==="center"?(W-w)/2:x,y,w,logoH)}
+    if(lg){
+      // Logo horizontal (Araly): más alto que el cuadrado para que se lea, sin pasar del ancho disponible.
+      const ar=lg.width/lg.height;let h=logoH;
+      if(ar>1.6){const maxW=align==="center"?W*.62:W-x-44;h=Math.min(logoH*1.3,maxW/ar);y-=(h-logoH)/2}
+      const w=h*ar;ctx.drawImage(lg,align==="center"?(W-w)/2:x,y,w,h);
+    }
     else{ctx.fillStyle=C.accent;ctx.font="700 "+logoH*.6+"px "+SERIF;ctx.textAlign=align==="center"?"center":"left";ctx.fillText("Calzado "+BRAND(),align==="center"?W/2:x,y+logoH*.7);ctx.textAlign="left"}
   }
 
@@ -400,7 +412,7 @@ window.carolaWaMount=function(){
     }
     scenes.push({type:"outro",dur:outro,k:k++});
     let t=0;for(const s of scenes){s.start=t;t+=s.dur}
-    return {scenes,total:t,logo:await logo(),list,opt,style,fade,beat};
+    return {scenes,total:t,logo:videoLogo(await logo()),list,opt,style,fade,beat};
   }
 
   let textOut=1; // el texto de la escena que se va se desvanece antes de que entre la siguiente
@@ -628,7 +640,7 @@ window.carolaWaMount=function(){
     const pill=(txt,y,size,fill,col,delay)=>{const k=bounce((lt-delay)/.5)*textOut;if(k<=0)return;ctx.save();ctx.font="800 "+size+"px "+SANS;const tw=Math.min(900,ctx.measureText(txt).width);ctx.translate(W/2,y);ctx.scale(k,k);rr(ctx,-tw/2-44,-size*1.05,tw+88,size*1.75,size*.9);ctx.fillStyle=fill;ctx.fill();ctx.fillStyle=col;ctx.textAlign="center";ctx.fillText(txt,0,size*.32);ctx.restore()};
     const pop=(txt,y,font,col,delay)=>{const k=bounce((lt-delay)/.5)*textOut;if(k<=0)return;ctx.save();ctx.translate(W/2,y);ctx.scale(k,k);ctx.font=font;ctx.fillStyle=col;ctx.textAlign="center";ctx.fillText(txt,0,0);ctx.restore()};
     if(s.type==="intro"){
-      if(v.logo){const k=bounce(lt/.55),h=220*k,w=v.logo.width*(h/v.logo.height);if(h>0){ctx.save();ctx.beginPath();ctx.arc(W/2,640,(h/2)+40,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();ctx.drawImage(v.logo,W/2-w/2,640-h/2,w,h);ctx.restore()}}
+      if(v.logo){const k=bounce(lt/.55),h=220*k,w=v.logo.width*(h/v.logo.height);if(h>0){ctx.save();ctx.beginPath();ctx.ellipse(W/2,640,Math.max(h/2+40,w/2+28),h/2+40,0,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();ctx.drawImage(v.logo,W/2-w/2,640-h/2,w,h);ctx.restore()}}
       const title=videoTitle(opt.tag,v.list.length);
       pop(title?"¡"+title+"!":"¡Hola!",960,"800 92px "+SANS,ink,.25);
       pill(tx("Mayoreo · León, Gto."),1110,34,"#fff",ink,.45);
@@ -647,7 +659,7 @@ window.carolaWaMount=function(){
         pop("Modelo "+s.m.modelo+" · "+(s.i+1)+" de "+s.n,1580,"600 34px "+SANS,"rgba(58,46,57,.7)",.25);
       }
     }else{
-      if(v.logo){const k=bounce(lt/.5),h=150*k,w=v.logo.width*(h/v.logo.height);if(h>0){ctx.save();ctx.beginPath();ctx.arc(W/2,560,h/2+34,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();ctx.drawImage(v.logo,W/2-w/2,560-h/2,w,h);ctx.restore()}}
+      if(v.logo){const k=bounce(lt/.5),h=150*k,w=v.logo.width*(h/v.logo.height);if(h>0){ctx.save();ctx.beginPath();ctx.ellipse(W/2,560,Math.max(h/2+34,w/2+24),h/2+34,0,0,Math.PI*2);ctx.fillStyle="#fff";ctx.fill();ctx.drawImage(v.logo,W/2-w/2,560-h/2,w,h);ctx.restore()}}
       pop(tx("Desde 6 pares"),820,"800 84px "+SANS,ink,.1);
       pop(tx("por color"),910,"800 84px "+SANS,ink,.18);
       const one=v.list.length===1?v.list[0]:null;

@@ -750,3 +750,4 @@ body,.app-shell,.app-body{min-width:0;max-width:100%}
 .wa-fotos-panel{margin-top:14px;padding:16px;border:1px solid var(--line);border-radius:20px;background:var(--surface);transition:opacity .2s}
 .wa-fotos-panel select,.wa-fotos-panel input[type=search]{padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:var(--canvas);color:var(--ink);font:inherit;font-size:15px}
 .wa-fotos-panel .wa-opts-one{grid-template-columns:1fr!important}
+.wa-marca img.wide{width:auto;height:26px;border-radius:0;background:#fff;padding:2px 4px}

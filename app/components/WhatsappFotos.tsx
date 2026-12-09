@@ -56,7 +56,7 @@ export default function WhatsappFotos(){
   </div>
   <p className="wa-origen-hint">{origen==='menudeo'?'Sólo los modelos que hay en el inventario de Menudeo (precio y textos de menudeo).':'Todos los modelos con existencia en Mayoreo (precio y textos de mayoreo).'}{!loading&&!error&&` · ${total} modelos`}</p>
   <><div className="wa-origen-label">Logo</div><div className="wa-origen wa-marca" role="group" aria-label="Logo">
-   {(['araly','carola'] as Marca[]).map(m=><button type="button" key={m} className={marca===m?'active':''} aria-pressed={marca===m} onClick={()=>setMarca(m)}><img src={m==='araly'?'/assets/araly-logo-wa.png':'/assets/carola-logo-pink.webp'} alt=""/>{m==='araly'?'Calzado Araly':'Calzado Carola'}</button>)}
+   {(['araly','carola'] as Marca[]).map(m=><button type="button" key={m} className={marca===m?'active':''} aria-pressed={marca===m} onClick={()=>setMarca(m)}><img src={m==='araly'?'/assets/araly-logo-wa.svg?v=2':'/assets/carola-logo-pink.webp'} className={m==='araly'?'wide':undefined} alt=""/>{m==='araly'?'Calzado Araly':'Calzado Carola'}</button>)}
   </div></>
   {loading&&<p className="wa-origen-hint">Cargando modelos…</p>}
   {error&&<p className="note-error" role="alert">{error}</p>}
