@@ -188,9 +188,18 @@ export async function POST(req: Request) {
     /* ---------- FOTOS PARA WHATSAPP ---------- */
     if (action === 'whatsapp') {
       const origen = String(form.get('origen') || 'menudeo');
-      const productos = origen === 'mayoreo'
-        ? await productosMayoreo(w)
-        : await productosMenudeo(w, menudeo, (inventarioMenudeo || []) as InventarioMenudeo[]);
+      // Supabase a veces rechaza la llave con "JWT issued at future" (reloj del servidor): se reintenta.
+      const cargar = () => origen === 'mayoreo'
+        ? productosMayoreo(w)
+        : productosMenudeo(w, menudeo, (inventarioMenudeo || []) as InventarioMenudeo[]);
+      let productos: Awaited<ReturnType<typeof cargar>> | null = null;
+      for (let i = 0; ; i++) {
+        try { productos = await cargar(); break; }
+        catch (e) {
+          if (i >= 3 || !/issued at future/i.test(e instanceof Error ? e.message : String(e))) throw e;
+          await new Promise(r => setTimeout(r, 1000 * (i + 1)));
+        }
+      }
       return NextResponse.json({ productos });
     }
 

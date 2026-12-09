@@ -31,21 +31,27 @@ export default function WhatsappFotos(){
  const marca=marcas[origen];
  const setMarca=(m:Marca)=>setMarcas(prev=>({...prev,[origen]:m}));
  const ready=useRef(false);
+ const [intento,setIntento]=useState(0);
 
  useEffect(()=>{(window as WaWindow).carolaWaLogo=marca;try{localStorage.setItem('waLogo_'+origen,marca)}catch{}},[origen,marca]);
+
+ // La herramienta se monta en cuanto carga el script (estilos incluidos), aunque los modelos fallen.
+ useEffect(()=>{cargarScript().then(()=>{if(!ready.current){(window as WaWindow).carolaWaMount?.();ready.current=true}}).catch(()=>{})},[]);
 
  useEffect(()=>{
   let active=true;
   const w=window as WaWindow;
-  Promise.all([cargarScript(),productosWhatsapp(getAdminToken(),origen)]).then(([,productos])=>{
+  // Supabase a veces responde "JWT issued at future" por diferencia de reloj: se reintenta solo.
+  const pedir=async(intento=0):Promise<unknown[]>=>{try{return await productosWhatsapp(getAdminToken(),origen)}catch(e){if(intento<2&&e instanceof Error&&!/sesión|PIN/i.test(e.message)){await new Promise(r=>setTimeout(r,900*(intento+1)));return pedir(intento+1)}throw e}};
+  Promise.all([cargarScript(),pedir()]).then(([,productos])=>{
    if(!active)return;
    w.carolaWaProducts=productos;w.carolaWaSource=origen;
    if(!ready.current){w.carolaWaMount?.();ready.current=true}
    w.carolaWaRefresh?.(true);
    setTotal(productos.length);setLoading(false);
-  }).catch((e:unknown)=>{if(!active)return;setError(e instanceof Error?e.message:'No se pudieron cargar los modelos.');setLoading(false)});
+  }).catch((e:unknown)=>{if(!active)return;const m=e instanceof Error?e.message:'';setError(/issued at future|JWT/i.test(m)?'No se pudieron cargar los modelos. Toca "Reintentar".':m||'No se pudieron cargar los modelos.');setLoading(false)});
   return()=>{active=false};
- },[origen]);
+ },[origen,intento]);
 
  return <section className="section-screen wa-fotos-screen">
   <div className="eyebrow">CAROLA MENUDEO</div>
@@ -59,7 +65,7 @@ export default function WhatsappFotos(){
    {(['araly','carola'] as Marca[]).map(m=><button type="button" key={m} className={marca===m?'active':''} aria-pressed={marca===m} onClick={()=>setMarca(m)}><img src={m==='araly'?'/assets/araly-logo-wa.svg?v=2':'/assets/carola-logo-pink.webp'} className={m==='araly'?'wide':undefined} alt=""/>{m==='araly'?'Calzado Araly':'Calzado Carola'}</button>)}
   </div></>
   {loading&&<p className="wa-origen-hint">Cargando modelos…</p>}
-  {error&&<p className="note-error" role="alert">{error}</p>}
+  {error&&<p className="note-error" role="alert">{error} <button type="button" className="wa-retry" onClick={()=>{setLoading(true);setError('');setIntento(n=>n+1)}}>Reintentar</button></p>}
   <div id="waCardsModal" className="wa-fotos-panel" style={{opacity:loading?.5:1,pointerEvents:loading?'none':undefined}}>
    <div className="wa-opts">
     <div><label htmlFor="waFormat">Formato</label><select id="waFormat"><option value="estado">Estado (vertical)</option><option value="cuadrada">Cuadrada</option></select></div>
