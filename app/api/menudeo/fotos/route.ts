@@ -143,6 +143,8 @@ async function productosMenudeo(w: SupabaseClient, menudeo: SupabaseClient, inve
           id: Number(r.id), color: r.color, activo: true, proveedor_id: null,
           existencia: Number(r.talla_3 || 0) + Number(r.talla_4 || 0) + Number(r.talla_5 || 0) + Number(r.talla_6 || 0),
           precio_venta: o && o < precio ? o : precio,
+          // Numeración disponible de ese color (tallas con al menos un par)
+          tallas: ([3, 4, 5, 6] as const).filter(t => Number(r[`talla_${t}`] || 0) > 0),
           imagenes: fotosDe(r.modelo, r.color),
         };
       }),

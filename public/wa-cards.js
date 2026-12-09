@@ -121,7 +121,7 @@ window.carolaWaMount=function(){
       const prices=vs.map(v=>Number(v.precio_venta||0)).filter(n=>n>0);
       const provs=[...new Set(vs.map(v=>Number(v.proveedor_id)).filter(Boolean))];
       return {id:Number(p.id),modelo:String(p.modelo),categoria:p.categoria||"",variants:vs,provs,provNames:provs.map(supplierName).filter(Boolean),photo:firstImg(withImg[0]||{}),
-        colors:vs.map(v=>({name:colorName(v.color),img:firstImg(v)})),stock:vs.reduce((s,v)=>s+stockOf(v),0),price:prices.length?Math.min(...prices):0};
+        colors:vs.map(v=>({name:colorName(v.color),img:firstImg(v),tallas:Array.isArray(v.tallas)?v.tallas:[]})),stock:vs.reduce((s,v)=>s+stockOf(v),0),price:prices.length?Math.min(...prices):0};
     }).filter(m=>m.variants.length&&m.photo).sort((a,b)=>b.id-a.id);
   }
 
@@ -259,6 +259,9 @@ window.carolaWaMount=function(){
   }
   async function drawColors(ctx,m,x,y,w,h,o){
     const n=m.colors.length;if(!n)return;
+    // Menudeo: debajo del color va la numeración que hay de ese color.
+    const conTallas=m.colors.some(c=>c.tallas&&c.tallas.length);
+    if(conTallas&&o.labelH)o={...o,labelH:o.labelH+Math.round(o.font*1.25)};
     let g=colorGrid(n,w,h,o.maxCols,o.labelH,o.gap);
     // Si con nombres las fotos quedan muy chicas, se muestran solo las fotos (más grandes).
     if(o.minNamed&&g.size<o.minNamed){o={...o,labelH:0,noNames:true};g=colorGrid(n,w,h,o.maxCols,0,o.gap)}
@@ -285,6 +288,12 @@ window.carolaWaMount=function(){
         const lines=wrap(ctx,c.name,size+o.gap-6,2);
         while(lines.length===1&&ctx.measureText(lines[0]).width>size+o.gap-6&&fs>14){fs-=1;ctx.font="700 "+fs+"px "+SANS}
         lines.forEach((l,i)=>ctx.fillText(l,cx+size/2,top+size+fs+8+i*(fs+4)));
+        if(conTallas){
+          const t=c.tallas&&c.tallas.length?(c.tallas.length===1?"Talla ":"Tallas ")+c.tallas.join(" · "):"";
+          let ts=Math.round(fs*.95);ctx.font="800 "+ts+"px "+SANS;
+          while(ctx.measureText(t).width>size+o.gap-6&&ts>11){ts-=1;ctx.font="800 "+ts+"px "+SANS}
+          ctx.fillStyle=C.accent;ctx.fillText(t,cx+size/2,top+size+fs+8+lines.length*(fs+4)+ts*.15);
+        }
         ctx.textAlign="left";
         cx+=size+o.gap;
       }
