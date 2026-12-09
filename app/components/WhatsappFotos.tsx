@@ -26,11 +26,13 @@ const MUSIC:[string,string][]=[['boutique','Boutique (lounge)'],['romantica','Ro
 export default function WhatsappFotos(){
  const [origen,setOrigen]=useState<Origen>('menudeo');
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[total,setTotal]=useState(0);
- const [marca,setMarca]=useState<Marca>(()=>{try{return localStorage.getItem('waLogo')==='carola'?'carola':'araly'}catch{return 'araly'}});
+ // Logo elegido para cada inventario (Menudeo empieza con Araly, Mayoreo con Carola)
+ const [marcas,setMarcas]=useState<Record<Origen,Marca>>(()=>{const leer=(o:Origen,def:Marca):Marca=>{try{const v=localStorage.getItem('waLogo_'+o);return v==='araly'||v==='carola'?v:def}catch{return def}};return {menudeo:leer('menudeo','araly'),mayoreo:leer('mayoreo','carola')}});
+ const marca=marcas[origen];
+ const setMarca=(m:Marca)=>setMarcas(prev=>({...prev,[origen]:m}));
  const ready=useRef(false);
 
- // El logo sólo se elige en Menudeo; en Mayoreo siempre es el de Carola.
- useEffect(()=>{(window as WaWindow).carolaWaLogo=origen==='menudeo'?marca:'carola';try{localStorage.setItem('waLogo',marca)}catch{}},[origen,marca]);
+ useEffect(()=>{(window as WaWindow).carolaWaLogo=marca;try{localStorage.setItem('waLogo_'+origen,marca)}catch{}},[origen,marca]);
 
  useEffect(()=>{
   let active=true;
@@ -53,9 +55,9 @@ export default function WhatsappFotos(){
    {(['menudeo','mayoreo'] as Origen[]).map(o=><button type="button" key={o} className={origen===o?'active':''} aria-pressed={origen===o} disabled={loading} onClick={()=>{if(o===origen)return;setLoading(true);setError('');setOrigen(o)}}>{o==='menudeo'?'Menudeo':'Mayoreo'}</button>)}
   </div>
   <p className="wa-origen-hint">{origen==='menudeo'?'Sólo los modelos que hay en el inventario de Menudeo (precio y textos de menudeo).':'Todos los modelos con existencia en Mayoreo (precio y textos de mayoreo).'}{!loading&&!error&&` · ${total} modelos`}</p>
-  {origen==='menudeo'&&<><div className="wa-origen-label">Logo</div><div className="wa-origen wa-marca" role="group" aria-label="Logo">
+  <><div className="wa-origen-label">Logo</div><div className="wa-origen wa-marca" role="group" aria-label="Logo">
    {(['araly','carola'] as Marca[]).map(m=><button type="button" key={m} className={marca===m?'active':''} aria-pressed={marca===m} onClick={()=>setMarca(m)}><img src={m==='araly'?'/assets/araly-logo-wa.png':'/assets/carola-logo-pink.webp'} alt=""/>{m==='araly'?'Calzado Araly':'Calzado Carola'}</button>)}
-  </div></>}
+  </div></>
   {loading&&<p className="wa-origen-hint">Cargando modelos…</p>}
   {error&&<p className="note-error" role="alert">{error}</p>}
   <div id="waCardsModal" className="wa-fotos-panel" style={{opacity:loading?.5:1,pointerEvents:loading?'none':undefined}}>
